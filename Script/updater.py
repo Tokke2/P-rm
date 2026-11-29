@@ -46,7 +46,7 @@ SKIP_DIRS = {
     "Loggar", "Logotyp", "Profiler", "export",
     "Uppdatering_backup",
 }
-SKIP_FILES = {"settings.json"}
+SKIP_FILES = {"settings.json", "settings.json.bak", "settings.json.tmp"}
 
 INFO_TIMEOUT = 15
 DOWNLOAD_TIMEOUT = 120

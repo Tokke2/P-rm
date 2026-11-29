@@ -9,9 +9,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from Script import logotyp  # noqa: E402
+from Script import appbrand, logotyp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+# Logotyper ingår INTE i repo/release (rent repo, v1.10.2) — brandfilerna
+# genereras lokalt (som appen gör vid start) och testet använder dem.
+_BRAND = appbrand.ensure_local_brand(ROOT / "assets")
 APP_SVG = ROOT / "assets" / "app_logotyp.svg"
 
 

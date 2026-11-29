@@ -5,10 +5,32 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.8 — Sammanslagen & uppdaterad
+  Specifikation v7.9 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-27
   Status: AKTIV UTVECKLING
 <!--
+  v7.9 — ÄNDRINGAR (2026-11-27, v1.10.2 — rent repo/release)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "på git och i releasen ska det inte finnas några
+    logotyper eller annan info … appen skapar den man lokalt och om den
+    saknas … ska aldrig skriva över svg-filer … samma med json-mappar".
+  · NY Script/appbrand.py: APP_LOGOTYP_SVG_CONTENT inbäddad (vektor-
+    logotypen som kod) + ensure_local_brand(assets_dir) — skriver
+    app_logotyp.svg / _512.png / _128.png ENDAST om de saknas
+    (PNG via PyMuPDF-rendering av SVG:n; skriver aldrig över).
+  · folder.py main(): ensure_local_brand(ASSETS_FOLDER) före QApplication.
+  · GIT/RELEASE RENT: assets/ borttaget ur trädet (3 filer) +
+    Script/__pycache__ (3 .pyc); .gitignore + assets/, settings.json.bak,
+    settings.json.tmp. Vakttester: git ls-files utan assets/pyc/json;
+    check-ignore verifierar.
+  · updater.py SKIP_FILES += settings.json.bak/.tmp — lokala json rör
+    aldrig (blir aldrig to_remove bara för att release saknar dem).
+  · ANMÄRKNING: sandbox-reset hade drivit lokal HEAD till bas-commiten
+    (b4a7882) — recovery (fetch + mixed reset till origin-tip 5808f09)
+    kördes först denna tur; alla föregående releaser påverkas ej (tags
+    + arkiv låg på remote och verifierades där).
+  · Tester: 15 nya — 176 totalt.
+-->
   v7.8 — ÄNDRINGAR (2026-11-27, v1.10.1 — logotyp utan Inkscape-krav)
   ───────────────────────────────────────────────────────────────
   · RAPPORTERAT: "logotypen syns ej / följde inte med" + "ska ej ha

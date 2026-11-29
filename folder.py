@@ -54,6 +54,7 @@ except ImportError as exc:  # tydligt fel i stället för traceback
     ) from exc
 
 from Script import (
+    appbrand as BrandModule,
     arkivindex as ArkivindexModule,
     autostart as AutostartModule,
     label as LabelModule,
@@ -2137,6 +2138,9 @@ class MainWindow(QMainWindow):
 def main() -> None:
     """Startar Pärmetikett Generator (Qt6)."""
     global CURRENT_LANGUAGE
+    # RENT REPO (v1.10.2): brandfiler (SVG + ikoner) skapas lokalt vid
+    # behov — skriver ALDRIG över befintliga filer.
+    BrandModule.ensure_local_brand(ASSETS_FOLDER)
     LabelModule.register_preferred_bold_font()
     # #9: självdiagnos — reparerar korrupt settings.json från intern backup
     SettingsModule.diagnose_settings()

@@ -6,6 +6,28 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.10.2 — rent repo/release: appen skapar allt lokalt, skriver aldrig över
+
+* **Git och release innehåller INTE längre logotyper eller annan lokal
+  data** — allt ska läggas in lokalt i appen (användarönskemål):
+  * `assets/` (appens logotyp + ikoner) borttagna från repo/release —
+    **appens logotyp är nu INBÄDDAD i koden** (`Script/appbrand.py`) och
+    skrivs som fil lokalt vid start **om den saknas**
+  * `Script/__pycache__` (gamla .pyc) borttagna från repo/release
+  * `.gitignore` täcker nu också `assets/`, `settings.json.bak`,
+    `settings.json.tmp`
+* **Appen skriver ALDRIG över SVG-filer** — en befintlig logotyp
+  (användarens egen!) lämnas orörd; fyll-läget: appen skapar filen endast
+  om den saknas (vakttest: innehåll bevarat, idempotent)
+* **Samma princip för JSON** (settings): updateraren rör aldrig
+  `settings.json`, `settings.json.bak` eller `settings.json.tmp` (nya
+  SKIP_FILES — en lokal fil tas aldrig bort av uppdateringen bara för att
+  den inte finns i releasen); appen skapar settings.json lokalt om den
+  saknas (diagnos) och repareras från intern backup vid korrupt fil
+* Release-arkivet är verifierat: **inga assets, inga .pyc, inga json**
+* Tester: 15 nya (appbrand 6 + rent-repo 4 + logotyp-motor uppdaterad) —
+  **176 st totalt**
+
 ### v1.10.1 — logotypfix: PyMuPDF ingår — Inkscape är aldrig ett krav
 
 * **Beroende (§4): `PyMuPDF>=1.24` tillagd i requirements.txt** — den
