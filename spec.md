@@ -5,10 +5,24 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.14 — Sammanslagen & uppdaterad
+  Specifikation v7.15 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.15 — ÄNDRINGAR (2026-11-30, v1.14.2 — Uppdaterare.vbs)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "gör en vbs fil för updatering om appen ej startar".
+  · NYTT: Uppdaterare.vbs i approten (dubbelklick): updateraren körs
+    dolt (stil 0, väntar=True → exitkod), python-detektion (python →
+    py -3, MS Store-stubb 9009 → nästa kandidat), logg till
+    Loggar\vbs_updaterare.log, lyckad uppdatering → appen startas via
+    pythonw (HÅRD §2b), fel → notepad + förklarande MsgBox (Python
+    saknas / ModuleNotFoundError → pip-hint). Strängliteraler rena
+    ASCII (ANSI-vakttest).
+  · Vakttester: 6 nya (test_vbs_updaterare.py: ASCII-strängar, dolt
+    anrop+väntan, logg/notepad, pythonw-start, updater-exitkoder,
+    git-spårad + ej ignorerad) — 216 totalt.
+-->
   v7.14 — ÄNDRINGAR (2026-11-30, v1.14.1 — skriv ut igen + robust omstart)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT: "startar inte efter upd" — användaren låg på

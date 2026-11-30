@@ -6,6 +6,18 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.14.2 — Uppdaterare.vbs: updatera även när appen ej startar
+
+* **NY fil `Uppdaterare.vbs`** i appmappen: dubbelklicka om appen inte
+  startar — updateraren körs dolt (inget terminalfönster), loggen sparas
+  i `Loggar\vbs_updaterare.log`, **vid lyckad uppdatering startas appen
+  automatiskt igen** (HÅRD regel §2b) och vid fel öppnas loggen i
+  Notepad med förklaringar (Python saknas / modul saknas).
+* Hittar Python själv: testar `python` → `py -3` (launcher utan PATH),
+  hanterar MS Store-stubben. Väntar på updaterarens exitkod (0 = ok).
+* Alla texter i VBS:n är rena ASCII (wscript läser .vbs som ANSI).
+* Tester: 6 nya — **216 st totalt**
+
 ### v1.14.1 — "Skriv ut igen" (#5) + robustare omstart
 
 * **🖨 Utskriftshistorik (senaste 10)** på Loggar-fliken (batch #3 #5):
