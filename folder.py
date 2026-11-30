@@ -834,10 +834,25 @@ class MainWindow(QMainWindow):
         quit_act.triggered.connect(QApplication.quit)
         self.tray.setContextMenu(menu)
         self.tray.setToolTip("Pärmetikett Generator")
+        # v1.15.1: vänsterklick/dubbelklick på ikonen öppnar appen
+        # (tidigare gjorde klick ingenting — endast snabbmenyn funkade)
+        self.tray.activated.connect(self._on_tray_activated)
         self.tray.show()
 
+    def _on_tray_activated(self, reason) -> None:
+        """Klick på tray-ikonen (v1.15.1): vänsterklick eller dubbelklick
+        öppnar fönstret; högerklick visar snabbmenyn (Qt-default)."""
+        if reason in (
+            QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick,
+        ):
+            self._show_from_tray()
+
     def _show_from_tray(self) -> None:
-        self.show()
+        """Öppnar fönstret från tray — rensar minimerat-tillstånd och
+        visar NORMALT (show() kan återställa som minimerat = osynligt)."""
+        state = self.windowState() & ~Qt.WindowState.WindowMinimized
+        self.setWindowState(state | Qt.WindowState.WindowActive)
+        self.showNormal()
         self.raise_()
         self.activateWindow()
 
@@ -1521,7 +1536,8 @@ class MainWindow(QMainWindow):
             if not self._tray_notice_shown:
                 self._tray_notify(
                     "Pärmetikett Generator",
-                    "Appen körs kvar i systemfältet — högerklicka → Avsluta",
+                    "Appen körs kvar i systemfältet — klicka på ikonen "
+                    "för att öppna, högerklicka → Avsluta",
                 )
                 self._tray_notice_shown = True
             LoggModule.logg.log_app("Minimerad till systemfältet (tray)")

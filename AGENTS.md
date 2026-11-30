@@ -153,8 +153,10 @@ appens teknik (se §12).
   `CREATE_NO_WINDOW` på Windows).
 * **Appen startar ALLTID minimerad i tray** (HÅRD sedan v1.14.0,
   default `start_minimized: true`): ingen ruta vid start — bara
-  tray-ikonen + notis; öppnas via tray-menyn. Utan systemfält startar
-  fönstret normalt (graciös fallback).
+  tray-ikonen + notis; öppnas via **klick på tray-ikonen** (vänsterklick/dubbelklick,
+  v1.15.1) eller tray-menyn; visning använder showNormal (rensar
+  minimerat-tillstånd). Utan systemfält startar fönstret normalt
+  (graciös fallback).
 * Själva appfönstret följer skärmreglerna i §11 (max höjd-läge, anpassad
   bredd).
 

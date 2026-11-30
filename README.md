@@ -6,6 +6,18 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.1 — Tray-klick öppnar appen (ljud-rapport: "funkar ej att starta från tray")
+
+* **Klick på tray-ikonen öppnar nu appen** — vänsterklick och
+  dubbelklick (tidigare gjorde klick ingenting; endast högerklicks-
+  menyn funkade). Högerklick → snabbmenyn som vanligt.
+* **`showNormal()` i stället för `show()`** — fönstret kan inte längre
+  komma upp som *minimerat/osynligt*; minimerat-tillstånd rensas och
+  fönstret aktiveras ordentligt (raise + activate).
+* Notistexten uppdaterad: "Appen körs kvar i systemfältet — klicka på
+  ikonen för att öppna, högerklicka → Avsluta".
+* Tester: 5 nya tray-vakter — **232 st totalt**
+
 ### v1.15.0 — Kvalitet & prestanda: skärpa/DPI + energi + minne + tydlighet
 
 * **Skarpare på alla skärmar**: DPI skalar nu 1:1 (PassThrough, sätts

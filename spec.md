@@ -5,10 +5,24 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.17 — Sammanslagen & uppdaterad
+  Specifikation v7.18 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.18 — ÄNDRINGAR (2026-11-30, v1.15.1 — tray-klick öppnar appen)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT: "funkar ej att starta från tray" (+ screenshot:
+    kraschande 1.13.0-installation — updatera först!).
+  · ROTORSAK 1: QSystemTrayIcon hade EJ activated-koppling — klick på
+    ikonen gjorde ingenting (endast snabbmenyn). FIX: _on_tray_activated
+    (Trigger + DoubleClick) → _show_from_tray.
+  · ROTORSAK 2: _show_from_tray använde show() som kan återställa
+    fönstret MINIMERAT (osynligt). FIX: rensa WindowMinimized +
+    WindowActive + showNormal() + raise_() + activateWindow().
+  · Notistext: "klicka på ikonen för att öppna".
+  · AGENTS.md §9: klick-öppning + showNormal dokumenterad.
+  · Tester: 5 nya (test_tray_aktivering.py) — 232 totalt.
+-->
   v7.17 — ÄNDRINGAR (2026-11-30, v1.15.0 — kvalitet & prestanda §11)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "gör allt bättre" → §11-stående kvalitetskraven.
