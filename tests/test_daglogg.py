@@ -1,0 +1,146 @@
+"""Tester för det avancerade dagliga loggsystemet (v1.11.0).
+
+Dagliga JSONL-filer (Loggar/dagar/YYYY-MM-DD.jsonl) med nivåer +
+kategorier, dagssammanfattning, textexport och konfigurerbar retention.
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from Script import loggar  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+QT_SOURCE = (ROOT / "folder.py").read_text(encoding="utf-8")
+
+
+class DagLoggTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lm = loggar.LogManager(Path(self.tmp.name))
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def _fyll(self) -> str:
+        self.lm.log_app("App startad", kategori="START")
+        self.lm.log_app("PDF skapad: a.pdf (2 etiketter)", kategori="PDF")
+        self.lm.log_app(
+            "Utskrift skickad till standardskrivaren: a.pdf",
+            kategori="UTSKRIFT",
+        )
+        self.lm.log_app("Ny release v9 finns", "VARNING", kategori="UPPDATERING")
+        self.lm.log_error("TESTFEL", "något gick fel")
+        return datetime.now().strftime("%Y-%m-%d")
+
+    def test_log_app_writes_day_file_with_category(self) -> None:
+        self.lm.log_app("hej", kategori="TEST")
+        day = datetime.now().strftime("%Y-%m-%d")
+        entries = self.lm.load_day(day)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["kategori"], "TEST")
+        self.assertEqual(entries[0]["nivå"], "INFO")
+
+    def test_log_error_writes_day_file_with_code(self) -> None:
+        self.lm.log_error("LOGO_DRAW", "kunde inte ritas")
+        day = datetime.now().strftime("%Y-%m-%d")
+        entries = self.lm.load_day(day)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["kategori"], "LOGO_DRAW")
+        self.assertIn("LOGO_DRAW", entries[0]["meddelande"])
+
+    def test_list_days_sorted_desc(self) -> None:
+        day = self._fyll()
+        self.assertEqual(self.lm.list_days()[0], day)
+
+    def test_load_day_filters_level_and_query(self) -> None:
+        day = self._fyll()
+        self.assertEqual(len(self.lm.load_day(day, nivå="FEL")), 1)
+        self.assertEqual(len(self.lm.load_day(day, nivå="VARNING")), 1)
+        self.assertEqual(len(self.lm.load_day(day, nivå="Alla")), 5)
+        self.assertEqual(len(self.lm.load_day(day, query="pdf")), 2)
+        self.assertEqual(len(self.lm.load_day(day, query="TESTFEL")), 1)
+
+    def test_day_summary_counters(self) -> None:
+        day = self._fyll()
+        s = self.lm.day_summary(day)
+        self.assertEqual(s["poster"], 5)
+        self.assertEqual(s["start"], 1)
+        self.assertEqual(s["pdf"], 1)
+        self.assertEqual(s["utskrift"], 1)
+        self.assertEqual(s["uppdatering"], 1)
+        self.assertEqual(s["varning"], 1)
+        self.assertEqual(s["fel"], 1)
+        self.assertEqual(s["kategorier"].get("START"), 1)
+        self.assertEqual(s["kategorier"].get("PDF"), 1)
+
+    def test_export_day_text_readable(self) -> None:
+        day = self._fyll()
+        text = self.lm.export_day_text(day)
+        self.assertIn(f"daglogg {day}", text)
+        self.assertIn("[START]", text)
+        self.assertIn("[FEL]", text)
+        self.assertIn("[UTSKRIFT]", text)
+
+    def test_cleanup_days_respects_retention(self) -> None:
+        self.lm.log_app("gammal", kategori="GAMMAL")
+        gammal_dag = (datetime.now() - timedelta(days=91)).strftime("%Y-%m-%d")
+        self.lm.day_file_path(gammal_dag).write_text(
+            '{"ts": "x", "nivå": "INFO", "meddelande": "gammal"}\n',
+            encoding="utf-8",
+        )
+        deleted = self.lm.cleanup_days(90)
+        self.assertIn(f"{gammal_dag}.jsonl", deleted)
+        self.assertFalse(self.lm.day_file_path(gammal_dag).exists())
+        self.assertTrue(self.lm.day_file_path(
+            datetime.now().strftime("%Y-%m-%d")
+        ).exists())
+
+    def test_housekeeping_includes_day_retention(self) -> None:
+        result = self.lm.daily_housekeeping()
+        self.assertIn("raderade_dagar", result)
+
+    def test_corrupt_day_lines_skipped(self) -> None:
+        day = self._fyll()
+        path = self.lm.day_file_path(day)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write("{OGILTIG\n")
+        self.assertEqual(len(self.lm.load_day(day)), 5)
+
+
+class DagLoggGuiTests(unittest.TestCase):
+    """Loggar-fliken: dag-/nivå-/sökval + sammanfattning + export."""
+
+    def test_gui_has_advanced_controls(self) -> None:
+        for fragment in (
+            "logg_dag_combo", "logg_niva_combo", "logg_sok",
+            "_export_logg_day", "_render_logg_day", "_populate_logg_days",
+            "logg_sammanfattning", "Sök i loggen…", "💾 Exportera",
+        ):
+            self.assertIn(fragment, QT_SOURCE)
+
+    def test_retention_setting_wired(self) -> None:
+        self.assertIn("log_retention_days", QT_SOURCE)
+        self.assertIn('"log_retention_days"', (
+            ROOT / "Script" / "settings_store.py"
+        ).read_text(encoding="utf-8"))
+        self.assertIn("log_retention_spin", QT_SOURCE)
+
+    def test_categories_at_call_sites(self) -> None:
+        for kategori in ("START", "PDF", "UTSKRIFT", "LOGO"):
+            self.assertIn(f'kategori="{kategori}"', QT_SOURCE)
+
+    def test_housekeeping_passes_retention(self) -> None:
+        self.assertIn("daily_housekeeping(\n", QT_SOURCE.replace(
+            "            ", "\n"
+        )) or self.assertIn("daily_housekeeping(", QT_SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main()

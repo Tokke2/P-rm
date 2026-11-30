@@ -42,6 +42,7 @@ try:
     from PySide6.QtWidgets import (
         QApplication, QCheckBox, QComboBox, QFileDialog, QFrame,
         QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+        QLineEdit,
         QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
         QRadioButton, QScrollArea, QSpinBox, QStatusBar, QSystemTrayIcon,
         QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
@@ -207,6 +208,13 @@ _I18N: dict = {
     # Tray
     "Visa Pärmetikett Generator": "Show Pärmetikett Generator",
     "Avsluta": "Quit",
+    "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
+    "Dag:": "Day:",
+    "Nivå:": "Level:",
+    "Sök i loggen…": "Search the log…",
+    "💾 Exportera": "💾 Export",
+    "Live-applogg (senaste 25 — full historik ovan)":
+        "Live log (latest 25 — full history above)",
     # Inställningar-fliken (v1.10.0)
     "Etiketter & utskrift": "Labels & printing",
     "App & system": "App & system",
@@ -634,10 +642,13 @@ class MainWindow(QMainWindow):
             self.setGeometry(x, y, w, h)
 
         # ── §8: loggning + daglig städning ───────────────
-        housekeeping = LoggModule.logg.daily_housekeeping()
+        housekeeping = LoggModule.logg.daily_housekeeping(
+            int(self.saved.get("log_retention_days", 90))
+        )
         LoggModule.logg.log_app(
             f"App startad (Qt6) (städning: {housekeeping['arkiverade']} "
-            f"arkiverade, {len(housekeeping['raderade'])} arkiv raderade)"
+            f"arkiverade, {len(housekeeping['raderade'])} arkiv raderade)",
+            kategori="START",
         )
 
         # ── REQ-K4: tyst kontroll vid start + 00:00-schema ──
@@ -1161,6 +1172,19 @@ class MainWindow(QMainWindow):
             lambda _c: self.save_settings()
         )
         app_v.addWidget(self.separate_rows_check)
+        logg_row = QHBoxLayout()
+        logg_row.addWidget(QLabel("Spara dagliga loggar (dagar):"))
+        self.log_retention_spin = ParmSpinBox()
+        self.log_retention_spin.setRange(7, 365)
+        self.log_retention_spin.setValue(
+            int(self.saved.get("log_retention_days", 90))
+        )
+        self.log_retention_spin.valueChanged.connect(
+            lambda _v: self.save_settings()
+        )
+        logg_row.addWidget(self.log_retention_spin)
+        logg_row.addStretch(1)
+        app_v.addLayout(logg_row)
         info = QLabel(
             "Texten anpassas alltid automatiskt: den fyller etiketten "
             "med 5 px marginal från kanterna och delas aldrig upp på "
@@ -1193,6 +1217,43 @@ class MainWindow(QMainWindow):
     def _build_logg_tab(self) -> None:
         layout = QVBoxLayout(self.logg_tab)
         layout.setContentsMargins(10, 10, 10, 10)
+
+        # ── Avancerad daglig logg (v1.11.0) ──────────────
+        dag_row = QHBoxLayout()
+        dag_row.addWidget(QLabel("Dag:"))
+        self.logg_dag_combo = ParmComboBox()
+        dag_row.addWidget(self.logg_dag_combo)
+        dag_row.addWidget(QLabel("Nivå:"))
+        self.logg_niva_combo = ParmComboBox()
+        self.logg_niva_combo.addItems(["Alla", "INFO", "VARNING", "FEL"])
+        dag_row.addWidget(self.logg_niva_combo)
+        self.logg_sok = QLineEdit()
+        self.logg_sok.setPlaceholderText("Sök i loggen…")
+        dag_row.addWidget(self.logg_sok)
+        export_btn = QPushButton("💾 Exportera")
+        export_btn.clicked.connect(self._export_logg_day)
+        dag_row.addWidget(export_btn)
+        refresh_btn = QPushButton("🔄 Uppdatera")
+        refresh_btn.clicked.connect(self._refresh_loggar)
+        dag_row.addWidget(refresh_btn)
+        layout.addLayout(dag_row)
+
+        self.logg_sammanfattning = QLabel("")
+        self.logg_sammanfattning.setObjectName("muted")
+        layout.addWidget(self.logg_sammanfattning)
+
+        self.logg_dag_view = QPlainTextEdit()
+        self.logg_dag_view.setReadOnly(True)
+        self.logg_dag_view.setMaximumBlockCount(5000)
+        layout.addWidget(self.logg_dag_view)
+
+        self.logg_dag_combo.currentTextChanged.connect(
+            lambda _t: self._render_logg_day()
+        )
+        self.logg_niva_combo.currentTextChanged.connect(
+            lambda _t: self._render_logg_day()
+        )
+        self.logg_sok.textChanged.connect(lambda _t: self._render_logg_day())
 
         fel_group = QGroupBox(
             "Fellogg — aktiva fel (åtgärdade fel försvinner automatiskt)"
@@ -1227,12 +1288,14 @@ class MainWindow(QMainWindow):
         fel_v.addLayout(buttons)
         layout.addWidget(fel_group)
 
-        app_group = QGroupBox("Applogg (senaste 100)")
+        app_group = QGroupBox("Live-applogg (senaste 25 — full historik ovan)")
         app_v = QVBoxLayout(app_group)
         self.applog_view = QPlainTextEdit()
         self.applog_view.setReadOnly(True)
         app_v.addWidget(self.applog_view)
         layout.addWidget(app_group)
+
+        self._refresh_loggar()
 
         self._refresh_loggar()
 
@@ -1329,6 +1392,7 @@ class MainWindow(QMainWindow):
             "corner_marks": self.corner_marks_check.isChecked(),
             "logo_contrast": self.logo_contrast_check.isChecked(),
             "auto_update_daily": self.auto_update_checkbox.isChecked(),
+            "log_retention_days": self.log_retention_spin.value(),
             "label_count": self.antal_spin.value(),
             "last_logo_path": self.logo_path or "",
             "window_geometry": (
@@ -1361,7 +1425,7 @@ class MainWindow(QMainWindow):
                 self._tray_notice_shown = True
             LoggModule.logg.log_app("Minimerad till systemfältet (tray)")
             return
-        LoggModule.logg.log_app("App stängd")
+        LoggModule.logg.log_app("App stängd", kategori="START")
         if self.tray is not None:
             self.tray.hide()
         super().closeEvent(event)
@@ -1446,7 +1510,7 @@ class MainWindow(QMainWindow):
             in LogoModule.VECTOR_FORMATS else "bild"
         )
         LoggModule.logg.resolve_error("LOGO_LOAD")
-        LoggModule.logg.log_app(f"Logotyp vald: {Path(filepath).name}")
+        LoggModule.logg.log_app(f"Logotyp vald: {Path(filepath).name}", kategori="LOGO")
         self._refresh_logo_label()
         self.save_settings()
 
@@ -1616,7 +1680,8 @@ class MainWindow(QMainWindow):
 
         LoggModule.logg.resolve_error("PDF_CREATE")
         LoggModule.logg.log_app(
-            f"PDF skapad: {out_path.name} ({len(texts)} etiketter)"
+            f"PDF skapad: {out_path.name} ({len(texts)} etiketter)",
+            kategori="PDF",
         )
         # #5: separata PDF:er per rad utöver den samlade filen
         if self.separate_rows_check.isChecked() and len(texts) > 1:
@@ -1656,7 +1721,8 @@ class MainWindow(QMainWindow):
                     os.startfile(str(out_path), "print")  # noqa: S606
                     LoggModule.logg.log_app(
                         f"Utskrift skickad till standardskrivaren: "
-                        f"{out_path.name}"
+                        f"{out_path.name}",
+                        kategori="UTSKRIFT",
                     )
                     QMessageBox.information(
                         self, "Skickad till skrivaren",
@@ -1948,8 +2014,77 @@ class MainWindow(QMainWindow):
         if self.tabs.tabText(index) == "Loggar":
             self._refresh_loggar()
 
+    def _populate_logg_days(self) -> None:
+        """Fyller dag-väljaren (idag först + alla historiska dagar)."""
+        days = LoggModule.logg.list_days()
+        today = datetime.now().strftime("%Y-%m-%d")
+        if today not in days:
+            days.insert(0, today)
+        selected = self.logg_dag_combo.currentText() or today
+        self.logg_dag_combo.blockSignals(True)
+        self.logg_dag_combo.clear()
+        self.logg_dag_combo.addItems(days[:200])
+        if selected in days:
+            self.logg_dag_combo.setCurrentText(selected)
+        self.logg_dag_combo.blockSignals(False)
+
+    def _render_logg_day(self) -> None:
+        """Ritar dagens logg enligt dag-/nivå-/sökval + sammanfattning."""
+        day = self.logg_dag_combo.currentText()
+        if not day:
+            return
+        nivå = self.logg_niva_combo.currentText()
+        query = self.logg_sok.text().strip() or None
+        entries = LoggModule.logg.load_day(day, nivå=nivå, query=query)
+        lines = []
+        for entry in entries:
+            ts = str(entry.get("ts", ""))[11:19] or str(entry.get("ts", ""))
+            level = str(entry.get("nivå", "INFO"))
+            kategori = str(entry.get("kategori", ""))
+            prefix = f" ({kategori})" if kategori else ""
+            lines.append(f"{ts}  [{level}]{prefix}  {entry.get('meddelande', '')}")
+        self.logg_dag_view.setPlainText("\n".join(lines[-5000:]))
+
+        summary = LoggModule.logg.day_summary(day)
+        self.logg_sammanfattning.setText(
+            f"{summary['poster']} poster · {summary['start']} start · "
+            f"{summary['pdf']} PDF · {summary['utskrift']} utskrift · "
+            f"{summary['uppdatering']} uppdatering · "
+            f"{summary['varning']} varningar · {summary['fel']} fel"
+        )
+
+    def _export_logg_day(self) -> None:
+        """Exporterar vald dags logg som läsbar textfil."""
+        day = self.logg_dag_combo.currentText()
+        if not day:
+            return
+        default_name = str(
+            LabelModule.get_export_path(f"daglogg_{day}.txt")
+        )
+        path, _filter = QFileDialog.getSaveFileName(
+            self, "Exportera daglogg", default_name, "Textfiler (*.txt)"
+        )
+        if not path:
+            return
+        try:
+            Path(path).write_text(
+                LoggModule.logg.export_day_text(day), encoding="utf-8"
+            )
+        except OSError as exc:
+            LoggModule.logg.log_error("LOGG_EXPORT", str(exc))
+            QMessageBox.critical(
+                self, "Fel", f"Kunde inte exportera:\n{exc}"
+            )
+            return
+        LoggModule.logg.log_app(
+            f"Daglogg exporterad: {Path(path).name}", kategori="LOGG"
+        )
+        self.open_file(Path(path))
+
     def _refresh_loggar(self) -> None:
-        """Fyller felloggen (aktiva fel) och apploggvyerna."""
+        """Fyller felloggen (aktiva fel), apploggen och dagsvyn."""
+        self._populate_logg_days()
+        self._render_logg_day()
         self.fel_table.setSortingEnabled(False)  # korrekt ordning vid fyllning
         self.fel_table.setRowCount(0)
         for entry in LoggModule.logg.active_errors():
@@ -1964,7 +2099,7 @@ class MainWindow(QMainWindow):
         self.applog_view.setPlainText("\n".join(
             f"{entry.get('ts', '')}  [{entry.get('nivå', 'INFO')}]  "
             f"{entry.get('meddelande', '')}"
-            for entry in LoggModule.logg.recent_app(100)
+            for entry in LoggModule.logg.recent_app(25)
         ))
 
     def _clear_selected_errors(self) -> None:

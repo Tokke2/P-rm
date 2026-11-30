@@ -6,6 +6,28 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.11.0 — avancerat dagligt loggsystem
+
+* **En loggfil per dag** (`Loggar/dagar/2026-11-30.jsonl`) — varje händelse
+  hamnar i dagens fil med **tidsstämpel, nivå, meddelande och kategori**
+  (START, PDF, UTSKRIFT, LOGO, UPPDATERING, felkoder …).
+* **Loggar-fliken är nu avancerad**:
+  * **Dag-väljare** — läs historiken för valfri dag (idag + alla sparade)
+  * **Nivå-filter** — Alla / INFO / VARNING / FEL
+  * **Sökfält** — sök fritt i meddelanden och kategorier
+  * **Dagssammanfattning** — "X poster · Y start · Z PDF · W utskrift ·
+    V uppdatering · varningar · fel" uppdateras live
+  * **💾 Exportera** — spara vald dags logg som läsbar textfil
+    (daglogg_ÅÅÅÅ-MM-DD.txt i Export-mappen)
+  * Live-apploggen (senaste 25) finns kvar under dagsvyn
+* **Konfigurerbar retention**: ny inställning **"Spara dagliga loggar
+  (dagar)"** (7–365, standard 90) på Inställningar-fliken — dagliga filer
+  rensas automatiskt vid start; arkivet (7 dagar) fungerar som tidigare
+* Alla fel (LOGO_DRAW, LOGO_LOAD, UPD_APPLY …) loggas nu även i dagloggen
+  med felkoden som kategori
+* Nya settings-nycklar (§4): `log_retention_days` (additiv, standard 90)
+* Tester: 13 nya (dagsystem 9 + GUI-vakter 4) — **189 st totalt**
+
 ### v1.10.2 — rent repo/release: appen skapar allt lokalt, skriver aldrig över
 
 * **Git och release innehåller INTE längre logotyper eller annan lokal

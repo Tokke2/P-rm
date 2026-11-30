@@ -26,6 +26,8 @@ APP_LOG_NAME = "app_log.jsonl"
 FEL_LOG_NAME = "fel_log.jsonl"
 ARKIV_DIR_NAME = "arkiv"
 RENSA_EFTER_DAGAR = 7          # arkiverade loggar raderas efter 7 dagar
+DAG_DIR_NAME = "dagar"         # avancerat: en fil per dag (YYYY-MM-DD.jsonl)
+DAG_RETENTION_DAGAR = 90       # dagliga loggfiler sparas i 90 dagar
 
 
 def _now_stamp() -> str:
@@ -45,8 +47,10 @@ class LogManager:
         self.app_path = self.base / APP_LOG_NAME
         self.fel_path = self.base / FEL_LOG_NAME
         self.arkiv_dir = self.base / ARKIV_DIR_NAME
+        self.dag_dir = self.base / DAG_DIR_NAME
         self.base.mkdir(parents=True, exist_ok=True)
         self.arkiv_dir.mkdir(parents=True, exist_ok=True)
+        self.dag_dir.mkdir(parents=True, exist_ok=True)
 
     # ── Lågnivå: läs/skriv JSONL ─────────────────────────
     @staticmethod
@@ -78,17 +82,46 @@ class LogManager:
         except OSError as exc:
             print(f"[Loggar] Kunde inte skriva {path.name}: {exc}")
 
+    @staticmethod
+    def _append(path: Path, entry: Dict[str, Any]) -> None:
+        """Lägger EN post sist i en JSONL-fil (daglig logg)."""
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            print(f"[Loggar] Kunde inte lägga till i {path.name}: {exc}")
+
     # ── Applog ───────────────────────────────────────────
-    def log_app(self, meddelande: str, nivå: str = "INFO") -> None:
-        """Lägger till en händelse i apploggen."""
-        entry = {"ts": _now_stamp(), "nivå": nivå, "meddelande": str(meddelande)}
+    def log_app(
+        self, meddelande: str, nivå: str = "INFO", kategori: str = ""
+    ) -> None:
+        """Lägger till en händelse i apploggen + dagens dagliga loggfil."""
+        entry = {
+            "ts": _now_stamp(), "nivå": nivå,
+            "meddelande": str(meddelande), "kategori": kategori,
+        }
         entries = self._read(self.app_path)
         entries.append(entry)
         self._write(self.app_path, entries)
+        self._append(self.day_file_path(), entry)
 
     def recent_app(self, limit: int = 100) -> List[Dict[str, Any]]:
         """De senaste apploggraderna (äldst först)."""
         return self._read(self.app_path)[-max(1, limit):]
+
+    # ── Avancerad daglig logg (v1.11.0) ──────────────────
+    def day_file_path(self, day: Optional[str] = None) -> Path:
+        """Sökvägen till dagens (eller angivna dagens) loggfil."""
+        if day is None:
+            day = _now_stamp()[:10]
+        return self.dag_dir / f"{day}.jsonl"
+
+    def list_days(self) -> List[str]:
+        """Alla dagar med loggfil, senaste först (YYYY-MM-DD)."""
+        days = [p.stem for p in self.dag_dir.glob("*.jsonl")
+                if len(p.stem) == 10]
+        return sorted(days, reverse=True)
 
     # ── Fellog (aktiva fel) ──────────────────────────────
     def log_error(self, kod: str, meddelande: str, nivå: str = "FEL") -> None:
@@ -96,7 +129,12 @@ class LogManager:
 
         Loggas samma kod igen uppdateras tid, meddelande och räknaren —
         felloggen innehåller alltid exakt en rad per aktiv felkod.
+        Även dagloggen får en post (kategori = felkoden).
         """
+        self._append(self.day_file_path(), {
+            "ts": _now_stamp(), "nivå": nivå,
+            "meddelande": f"[{kod}] {meddelande}", "kategori": kod,
+        })
         entries = self._read(self.fel_path)
         for entry in entries:
             if entry.get("kod") == kod:
@@ -197,6 +235,93 @@ class LogManager:
                 seen.add(key)
         self._write(path, existing)
 
+    def load_day(
+        self, day: str,
+        nivå: Optional[str] = None,
+        query: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Alla poster för en dag — valfritt filtrerat på nivå och text."""
+        entries = self._read(self.day_file_path(day))
+        if nivå and nivå != "Alla":
+            entries = [e for e in entries if e.get("nivå") == nivå]
+        if query:
+            needle = query.lower()
+            entries = [
+                e for e in entries
+                if needle in str(e.get("meddelande", "")).lower()
+                or needle in str(e.get("kategori", "")).lower()
+            ]
+        return entries
+
+    _SUMMARY_KEYWORDS = (
+        ("start", "App startad"),
+        ("pdf", "PDF skapad"),
+        ("utskrift", "Utskrift skickad"),
+    )
+
+    def day_summary(self, day: str) -> Dict[str, Any]:
+        """Dagssammanfattning: räknare per nivå + händelsetyper."""
+        entries = self._read(self.day_file_path(day))
+        summary: Dict[str, Any] = {
+            "dag": day, "poster": len(entries),
+            "info": 0, "varning": 0, "fel": 0,
+            "start": 0, "pdf": 0, "utskrift": 0, "uppdatering": 0,
+            "kategorier": {},
+        }
+        for entry in entries:
+            level = str(entry.get("nivå", "INFO"))
+            if level == "INFO":
+                summary["info"] += 1
+            elif level == "VARNING":
+                summary["varning"] += 1
+            elif level == "FEL":
+                summary["fel"] += 1
+            message = str(entry.get("meddelande", ""))
+            for key, needle in self._SUMMARY_KEYWORDS:
+                if needle in message:
+                    summary[key] += 1
+            if (message.startswith("Uppdatering")
+                    or "AUTO-UPD" in message
+                    or "Ny release" in message):
+                summary["uppdatering"] += 1
+            kategori = str(entry.get("kategori", "")) or "övrigt"
+            summary["kategorier"][kategori] = (
+                summary["kategorier"].get(kategori, 0) + 1
+            )
+        return summary
+
+    def export_day_text(self, day: str) -> str:
+        """Människoläsbar textversion av en dags logg (för export)."""
+        entries = self._read(self.day_file_path(day))
+        lines = [
+            f"Pärmetikett Generator — daglogg {day}",
+            f"Poster: {len(entries)}",
+            "=" * 60,
+        ]
+        for entry in entries:
+            ts = str(entry.get("ts", ""))
+            level = str(entry.get("nivå", "INFO"))
+            kategori = str(entry.get("kategori", ""))
+            message = str(entry.get("meddelande", ""))
+            prefix = f" [{kategori}]" if kategori else ""
+            lines.append(f"{ts}  [{level}]{prefix}  {message}")
+        return "\n".join(lines) + "\n"
+
+    def cleanup_days(self, days: int = DAG_RETENTION_DAGAR) -> List[str]:
+        """Raderar dagliga loggfiler äldre än *days* dagar (default 90)."""
+        if days < 1:
+            raise ValueError("days måste vara >= 1.")
+        cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+        deleted: List[str] = []
+        for path in self.dag_dir.glob("*.jsonl"):
+            if len(path.stem) == 10 and path.stem < cutoff:
+                try:
+                    path.unlink()
+                    deleted.append(path.name)
+                except OSError as exc:
+                    print(f"[Loggar] Kunde inte radera {path.name}: {exc}")
+        return deleted
+
     def cleanup_archive(self, days: int = RENSA_EFTER_DAGAR) -> List[str]:
         """Raderar arkiverade loggar äldre än *days* dagar (standard 7)."""
         if days < 1:
@@ -213,11 +338,18 @@ class LogManager:
                     print(f"[Loggar] Kunde inte radera {path.name}: {exc}")
         return deleted
 
-    def daily_housekeeping(self) -> Dict[str, Any]:
-        """Körs vid appstart: arkivera gårdagens loggar + rensa arkivet."""
+    def daily_housekeeping(
+        self, day_retention: int = DAG_RETENTION_DAGAR,
+    ) -> Dict[str, Any]:
+        """Körs vid appstart: arkivera gårdagens loggar + rensa arkiv +
+        dagliga loggfiler enligt retention."""
         moved = self.archive_yesterday()
         deleted = self.cleanup_archive()
-        return {"arkiverade": moved, "raderade": deleted}
+        deleted_days = self.cleanup_days(day_retention)
+        return {
+            "arkiverade": moved, "raderade": deleted,
+            "raderade_dagar": deleted_days,
+        }
 
 
 # Delad standardinstans för hela appen.
@@ -230,6 +362,8 @@ __all__ = [
     "FEL_LOG_NAME",
     "ARKIV_DIR_NAME",
     "RENSA_EFTER_DAGAR",
+    "DAG_DIR_NAME",
+    "DAG_RETENTION_DAGAR",
     "LogManager",
     "logg",
 ]

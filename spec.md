@@ -5,10 +5,32 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.9 — Sammanslagen & uppdaterad
-  Senast uppdaterad: 2026-11-27
+  Specifikation v7.10 — Sammanslagen & uppdaterad
+  Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.10 — ÄNDRINGAR (2026-11-30, v1.11.0 — avancerat dagligt loggsystem)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "Avancerat dagligt loggsystem".
+  · loggar.py: dagliga JSONL-filer Loggar/dagar/YYYY-MM-DD.jsonl —
+    log_app(meddelande, nivå, kategori="") + log_error skriver BÅDE
+    app_log/fel_log (oförändrat API) OCH dagfilen (kategori = START/PDF/
+    UTSKRIFT/LOGO/felkod). Nya metoder: day_file_path, list_days,
+    load_day(day, nivå, query), day_summary (poster/info/varning/fel/
+    start/pdf/utskrift/uppdatering/kategorier), export_day_text,
+    cleanup_days(days=DAG_RETENTION_DAGAR=90). daily_housekeeping
+    (+day_retention) rensar dagfiler; arkiv 7 dagar oförändrat.
+  · folder.py Loggar-fliken: dag-combo + nivå-combo (Alla/INFO/VARNING/
+    FEL) + sök + 💾 Exportera (textfil i Export) + 🔄; dagssammanfattning;
+    live-applogg 25 rader under dagsvyn. Kategorier på strategiska
+    call-sites (START/PDF/UTSKRIFT/LOGO).
+  · settings: log_retention_days (7–365, default 90) + spin på
+    Inställningar-fliken; housekeeping använder värdet.
+  · Sandbox-startade om MIT I TUR (2:a gången): venv borta + HEAD
+    rullad till bas — recovery kördes igen (fetch + mixed reset till
+    origin-tip) INNAN commit; worktree-filer överlevde alltid.
+  · Tester: 13 nya (test_daglogg.py) — 189 totalt.
+-->
   v7.9 — ÄNDRINGAR (2026-11-27, v1.10.2 — rent repo/release)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "på git och i releasen ska det inte finnas några

@@ -36,6 +36,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "minimize_to_tray": False,    # stäng = minimera till systemfältet (#1)
     "separate_row_pdfs": False,   # även en PDF per rad utöver samlad (#5)
     "gui_language": "sv",         # gränssnittsspråk: sv | en (#7)
+    "log_retention_days": 90,     # dagliga loggfiler sparas i 90 dagar
     "last_logo_path": "",
     "window_geometry": "",
 }
