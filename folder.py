@@ -2249,9 +2249,10 @@ class MainWindow(QMainWindow):
                 f"Oförändrade: {result.get('unchanged')}\n\n"
                 f"Verifiering: OK\n"
                 f"Backup: borttagen efter lyckad verifiering\n\n"
-                f"Starta om appen för att alla ändringar ska gälla.\n"
-                f"{get_copyright_notice()}",
+                f"Appen startas om automatiskt så att alla ändringar "
+                f"gäller.\n{get_copyright_notice()}",
             )
+            self._restart_app()
         elif result.get("ok"):
             QMessageBox.information(
                 self, "Ingen uppdatering behövs",
@@ -2266,6 +2267,20 @@ class MainWindow(QMainWindow):
                 f"{result.get('fel', 'Okänt fel')}\n\n"
                 f"Se Loggar-fliken för detaljer.",
             )
+
+    def _restart_app(self) -> None:
+        """Startar om appen (efter lyckad uppdatering) — HÅRD regel:
+        automatisk omstart och start efter alla uppdateringar.
+
+        os.execv ersätter processen med en färsk Python som kör samma
+        skript — startad via pythonw sker omstarten utan konsol.
+        """
+        self.save_settings()
+        LoggModule.logg.log_app(
+            "Omstart efter uppdatering", kategori="UPPDATERING"
+        )
+        script = str(Path(__file__).resolve())
+        os.execv(sys.executable, [sys.executable, script])
 
     def _on_auto_update_toggled(self) -> None:
         self.save_settings()
@@ -2304,8 +2319,13 @@ class MainWindow(QMainWindow):
             self._tray_notify(
                 "Auto-uppdatering klar",
                 f"Appen uppdaterad till {result.get('tag')} — "
-                "starta om appen för att gälla.",
+                "startar om automatiskt.",
             )
+            LoggModule.logg.log_app(f"AUTO-UPD klar: {status}")
+            # HÅRD regel: automatisk omstart efter alla uppdateringar —
+            # nya instansen schemalägger själv nästa midnatt vid start.
+            QTimer.singleShot(3000, self._restart_app)
+            return
         elif result.get("ok"):
             status = "ingen uppdatering behövs"
         else:

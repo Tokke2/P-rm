@@ -5,10 +5,23 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.12 — Sammanslagen & uppdaterad
+  Specifikation v7.13 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.13 — ÄNDRINGAR (2026-11-30, v1.14.0 — auto-omstart + alltid minimerad + AGENTS-konsolidering)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL (regel-recap + "ja" till AGENTS.md-konsolidering).
+  · NYTT: _restart_app() (os.execv + pythonw) — manuell uppdatering:
+    omstart direkt efter OK-dialog; auto-upd 00:00: tray-notis +
+    QTimer.singleShot(3000, restart), return (nya instansen schemalägger
+    midnatt själv). HÅRD regel → AGENTS.md §2b.
+  · start_minimized default True ("starta alltid minimerat") — HÅRD →
+    AGENTS.md §9. Graciös fallback utan tray oförändrad.
+  · AGENTS.md konsoliderad: §2b + §5b (rent repo — vakttester i
+    test_appbrand) + §3 städning + §8 daglogg + §11 logotypmotor/layout.
+  · Tester: 5 nya (test_omstart.py) — 204 totalt.
+-->
   v7.12 — ÄNDRINGAR (2026-11-30, v1.13.0 — start minimerad i tray + P1-persistens)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "starta alltid minimerad i tray" + fråga om Inkscape

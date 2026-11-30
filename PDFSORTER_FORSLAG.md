@@ -7,9 +7,9 @@ chattmeddelande läggs en ny batch med **10 helt nya förslag** — aldrig
 > **Städad 2026-11-25:** de gamla v1.0.0-raderna är borttagna. Filen började
 > om ren (filen fanns inte i detta repo tidigare).
 
-**Räknare:** batch #2 visad 2026-11-25 (efter updater-JSON + 10 meddelanden
-sedan batch #1) — nästa batch (10 helt nya förslag, ej återbrukade) visas
-efter 10 chattmeddelanden därefter. Båda listtyperna (10-batchen och
+**Räknare:** batch #3 visad 2026-11-30 (10 meddelanden efter batch #2) —
+nästa batch (10 helt nya förslag, ej återbrukade) visas efter 10
+chattmeddelanden därefter. Båda listtyperna (10-batchen och
 25-förslagslistan) ska alltid även **skrivas i chatten** (AGENTS.md §6).
 
 ---
@@ -69,7 +69,13 @@ förslag #1–#25). Inga av dem får återbrukas i nya listor.
 
 ---
 
-## Aktiv batch — #2 (2026-11-25) · 10 nya förslag
+## Arkiverad batch — #2 (2026-11-25) · 10 nya förslag
+
+**Status 2026-11-30:** #1 (tray) och #9 (settings-diagnos) byggda i
+v1.8.0; #2 (skriv ut direkt) i v1.8.0; #5 (separata PDF:er) i v1.8.0;
+#7 (GUI-språk) i v1.8.0. Övriga (3 headless-CLI, 4 dra-och-släpp-rader,
+6 filnamnsmall, 8 "Vad är nytt"-popup, 10 dela-fil) står kvar som
+tillgängliga — men arkiverade, återbrukas **aldrig** i nya listor.
 
 Qt-era (v1.7.x): menyer, stöd-meny, autostart och auto-uppdatering finns.
 Batch #2 — helt nya förslag, inget återbrukat från 25-listan eller batch #1:
@@ -86,6 +92,25 @@ Batch #2 — helt nya förslag, inget återbrukat från 25-listan eller batch #1
 | 8 | "Vad är nytt"-popup | Vid uppdaterad version: liten dialog med release-noterna (lokalt ur release-metadata) + menyval "Vad är nytt?". |
 | 9 | Självdiagnos av settings | Kontrollerar settings.json vid start; reparerar/återställer från intern backup vid korrupt fil (loggas på Loggar-fliken). |
 | 10 | Dela skapad fil | Högerklick/knapp "Dela" — e-posta PDF:n via standardklienten (mailto med instruktion) eller öppna mappen med filen markerad. |
+
+---
+
+## Aktiv batch — #3 (2026-11-30) · 10 nya förslag
+
+Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2:
+
+| # | Förslag | Beskrivning |
+|---|---------|-------------|
+| 1 | Statistik-diagram på Loggar-fliken | Stapeldiagram ur dagloggen: PDF:er/utskrifter/fel per dag (ren Qt-målning, inga extra beroenden) + 7-dagars-trend. |
+| 2 | Etikettpositionsval ("valet av ruta" från ttk-eran) | Välj placering/ordning för texterna i PDF-rutnätet (kolumn + radstart) — återinför valet som fanns i ttk-versionen. |
+| 3 | Schemalagd månadsgenerering | Auto-skapar verifikat-PDF:erna den 1:a varje månad (tyst, till Export — loggas på Loggar-fliken). |
+| 4 | Dubblettvarning | Varning i GUI:t när två etikettrader får identisk text (innan utskrift). |
+| 5 | Utskriftshistorik med "Skriv ut igen" | Lista ur dagloggen: vilka PDF:er skrevs ut när — en klick-knapp skriver ut samma fil igen. |
+| 6 | Skrivarspecifika inställningar | Spara skrivarnamn + marginaler per skrivare — rätt inställning väljs automatiskt. |
+| 7 | Auto-sortering av etikettrader | En knapp: sortera raderna A→Ö eller numeriskt (checkrutor följer med). |
+| 8 | Sök & ersätt över alla rader | Sök/ersätt i alla etikettrader med förhandsgranskning av ändringarna innan de appliceras. |
+| 9 | Snabbkommandon | Ctrl+P = skriv ut direkt, Ctrl+E = Export-mappen, F5 = sök uppdatering, Ctrl+F = sök i loggar (dokumenteras i Hjälp). |
+| 10 | Månadsrapport-PDF | Sammanfattning av månadens aktivitet ur dagloggen (poster/PDF/utskrift/fel) som utskriftsklar A4. |
 
 ---
 
@@ -109,5 +134,5 @@ ska skrivas ut):
 
 ## Arkiverade batcher
 
-*(inga ännu — fylls på när 10-meddelanderegeln triggas; arkiverade förslag
-återbrukas aldrig.)*
+Batcher #1–#2 + 25-listan är arkiverade (se ovan). Arkiverade förslag
+återbrukas **aldrig** i nya listor.

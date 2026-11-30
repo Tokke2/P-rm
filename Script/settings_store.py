@@ -38,7 +38,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "gui_language": "sv",         # gränssnittsspråk: sv | en (#7)
     "log_retention_days": 90,     # dagliga loggfiler sparas i 90 dagar
     "splitter_sizes": "",         # panel-bredder Generator (vänster,höger)
-    "start_minimized": False,     # starta gömd i systemfältet (tray)
+    "start_minimized": True,      # starta ALLTID minimerad i tray (HÅRD regel)
     "last_logo_path": "",
     "window_geometry": "",
 }

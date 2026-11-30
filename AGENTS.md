@@ -1,5 +1,9 @@
 # AGENTS.md — Regler för Tokke2/P-rm (Pärmetikett Generator)
 
+> **KONSOLIDERAD 2026-11-30 (v1.14.0):** samtliga användarens regler
+> samlade här — inget behöver letas i chattar. Nya regler läggs in hit
+> direkt (metaregel §7).
+
 Den här filen är den **enda sanningskällan** för arbetsregler i repot.
 Varje ny chatt/agent ska läsa den **först** och följa alla regler utan
 undantag. Regler markerade **HÅRD** får aldrig brytas.
@@ -55,6 +59,14 @@ appens teknik (se §12).
   `gh release create vX.Y.Z --target <arbetsbranch> --latest --notes "…"`.
   Egen asset-uppladdning (`gh release upload`) fungerar inte i sandlådan.
 
+## 2b. Automatisk omstart efter uppdatering (HÅRD)
+
+* Efter **ALLA lyckade uppdateringar** startar appen **om automatiskt**
+  — både manuella ("Sök uppdatering") och auto-uppdatering 00:00.
+  Ingen manuell "starta om"-instruktion krävs: `folder.py` →
+  `_restart_app()` (os.execv, pythonw = ingen konsol).
+* Nya instansen schemalägger själv nästa midnatt vid start.
+
 ## 3. REQ-K4 — filjämförelse i uppdateraren (HÅRD)
 
 * Appens uppdaterare jämför **filer** (namn + innehåll/hash) mot den
@@ -79,6 +91,24 @@ appens teknik (se §12).
   `python -m unittest discover -s tests`
 * Testerna körs **alltid** före push och release. Ny funktionalitet ska
   komma med tester när det är rimligt.
+
+## 5b. Rent repo & release — appens data lever lokalt (HÅRD)
+
+* Git och release innehåller **inga logotyper, ingen JSON, ingen
+  bytecode** — bara kod + dokumentation. Användaren lägger in allt
+  lokalt i appen.
+* Appens brandfiler (app_logotyp.svg/_512/_128) är **inbäddade i
+  koden** (`Script/appbrand.py`) och skrivs **lokalt vid start endast
+  om de saknas** — appen **skriver ALDRIG över** befintliga SVG-/ikon-
+  filer (användarens egna bevaras; vakttester).
+* Samma princip för JSON: `settings.json`/`.bak`/`.tmp` är i
+  `.gitignore` + updaterarens SKIP_FILES — en lokal fil tas **aldrig**
+  bort av uppdateringen bara för att release saknar den. Appen skapar
+  settings lokalt om den saknas och reparerar från intern backup vid
+  korrupt fil (atomisk sparning).
+* `.gitignore` ska alltid täcka: `assets/ Loggar/ Logotyp/ Profiler/
+  export/ Uppdatering_backup/ __pycache__/ *.py[cod] settings.json*`.
+  Vakttester på `git ls-files` förbjuder avvikelser.
 
 ## 6. Förslagslistor (HÅRD)
 
@@ -109,12 +139,22 @@ appens teknik (se §12).
   de är åtgärdade.
 * **Gårdagens loggar arkiveras** automatiskt, och **arkiverade loggar
   raderas efter 7 dagar**.
+* **Avancerat dagligt loggsystem (v1.11.0):** en loggfil per dag
+  (`Loggar/dagar/YYYY-MM-DD.jsonl`) med tidsstämpel, **nivå**
+  (INFO/VARNING/FEL) och **kategori** (START/PDF/UTSKRIFT/LOGO/
+  felkoder). GUI: dag-väljare + nivå-filter + sök + dagssammanfattning
+  + textexport. Retention för dagfilerna standard **90 dagar**
+  (inställbar 7–365; rensas automatiskt vid start).
 
 ## 9. Terminalfönster (HÅRD — [APP])
 
 * Inget terminal-/konsolfönster visas, **varken vid start eller skanning** —
   konsolen ska alltid startas **minimerat/dolt** (t.ex. `pythonw.exe` eller
   `CREATE_NO_WINDOW` på Windows).
+* **Appen startar ALLTID minimerad i tray** (HÅRD sedan v1.14.0,
+  default `start_minimized: true`): ingen ruta vid start — bara
+  tray-ikonen + notis; öppnas via tray-menyn. Utan systemfält startar
+  fönstret normalt (graciös fallback).
 * Själva appfönstret följer skärmreglerna i §11 (max höjd-läge, anpassad
   bredd).
 
@@ -131,7 +171,12 @@ appens teknik (se §12).
   skärmen; fönstret startar i max höjd-läge (beroende på skärm) med anpassad
   bredd; allt synligt, minimal scroll.
 * **Design**: bättre logotyp (skarp, används överallt; vektor/redigerbar för
-  tryck) och nya bättre ikoner.
+  tryck) och nya bättre ikoner; layout med **sparad dragbar panel-delning**
+  (QSplitter) + brand-header i appen (v1.12.0).
+* **Logotypmotor**: PyMuPDF (ingår i requirements) är huvudväg för
+  SVG/PDF-logotyper — **Inkscape eller andra externa verktyg är ALDRIG
+  ett krav** (valfria fallbacks: cairosvg → Inkscape). Logotypfel syns
+  på Loggar-fliken (`LOGO_LOAD`/`LOGO_DRAW`) — **aldrig tysta fel**.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
 * **Inställningar**: egen underflik för att skapa profiler **endast i
   appar som använder profiler** (Pärmetikett Generator har profilhantering
@@ -141,7 +186,13 @@ appens teknik (se §12).
 * **Updater**: säkrare och bättre (se §3); **auto-uppdatering 00:00 varje
   dag** — appen kör REQ-K4-uppdateringen automatiskt vid midnatt om en
   nyare Latest-release finns (tyst, loggas i apploggen; missad midnatt
-  uppcatchas om appen startar inom 5 minuter efter 00:00).
+  uppcatchas om appen startar inom 5 minuter efter 00:00); **omstart
+  sker automatiskt efteråt** (§2b).
+* **Updateraren städar INAKTIVA filer** efter varje lyckad, verifierad
+  uppdatering: `__pycache__` + `*.pyc/*.pyo` + överblivna `*.tmp` +
+  tomma mappar — men **rör aldrig** användardata (SKIP_DIRS: Loggar/
+  Logotyp/Profiler/export/Uppdatering_backup). Antal rapporteras som
+  `"städade"` i JSON-bootstrapen.
 
 ## 12. Anpassning per app
 

@@ -6,6 +6,24 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.14.0 — automatisk omstart efter uppdatering + alltid minimerad + AGENTS.md-konsolidering
+
+* **Automatisk omstart efter ALLA uppdateringar** (HÅRD regel, i
+  AGENTS.md §2b): lyckad manuell uppdatering → appen startar om själv
+  direkt; auto-uppdatering 00:00 → notis + omstart efter 3 s (nya
+  instansen schemalägger nästa midnatt själv). os.execv + pythonw =
+  omstart utan konsol.
+* **Starta ALLTID minimerad i tray** är nu **default** (HÅRD regel):
+  `start_minimized: true` — appen öppnar sig osedd (tray-ikon + notis);
+  utan systemfält startar fönstret normalt (graciös fallback). Kryssbar
+  på Inställningar-fliken.
+* **AGENTS.md konsoliderad**: alla hårda regler på ett ställe — nya
+  avsnitt §2b (omstart) och §5b (rent repo/release: appens data lever
+  lokalt, skrivs aldrig över); §3 updater-städning; §8 dagloggs-regler;
+  §9 alltid-minimerad; §11 logotypmotor (Inkscape aldrig krav) +
+  layout/skärpa-krav.
+* Tester: 5 nya (omstart 3 + default 2) — **204 st totalt**
+
 ### v1.13.0 — starta minimerad i tray + P1-fix: kryssrutor sparades aldrig
 
 * **🔽 Starta minimerad i systemfältet (tray)** — ny kryssruta på

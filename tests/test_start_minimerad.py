@@ -16,9 +16,10 @@ QT_SOURCE = (ROOT / "folder.py").read_text(encoding="utf-8")
 
 
 class StartMinimeradTests(unittest.TestCase):
-    def test_setting_exists_with_false_default(self) -> None:
-        self.assertEqual(
-            settings_store.DEFAULT_SETTINGS.get("start_minimized"), False
+    def test_setting_exists_with_true_default(self) -> None:
+        """HÅRD regel (v1.14.0): 'starta alltid minimerat' → default True."""
+        self.assertIs(
+            settings_store.DEFAULT_SETTINGS.get("start_minimized"), True
         )
 
     def test_checkbox_exists_and_saved(self) -> None:
@@ -48,9 +49,11 @@ class PersistensP1FixTests(unittest.TestCase):
             self.assertIn(fragment, QT_SOURCE)
 
     def test_defaults_present(self) -> None:
-        for key in ("minimize_to_tray", "separate_row_pdfs", "start_minimized"):
+        for key in ("minimize_to_tray", "separate_row_pdfs"):
             self.assertIn(key, settings_store.DEFAULT_SETTINGS)
             self.assertIs(settings_store.DEFAULT_SETTINGS[key], False)
+        # start_minimized: "starta alltid minimerat" → True sedan v1.14.0
+        self.assertIs(settings_store.DEFAULT_SETTINGS["start_minimized"], True)
 
 
 if __name__ == "__main__":
