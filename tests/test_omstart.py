@@ -18,7 +18,9 @@ QT_SOURCE = (ROOT / "folder.py").read_text(encoding="utf-8")
 class AutoOmstartTests(unittest.TestCase):
     def test_restart_method_exists(self) -> None:
         self.assertIn("def _restart_app", QT_SOURCE)
-        self.assertIn("os.execv(sys.executable", QT_SOURCE)
+        # v1.14.1: Popen + quit (robustare på Windows än os.execv)
+        self.assertIn("subprocess.Popen(", QT_SOURCE)
+        self.assertIn("QApplication.quit()", QT_SOURCE)
         self.assertIn("Omstart efter uppdatering", QT_SOURCE)
 
     def test_manual_update_restarts(self) -> None:

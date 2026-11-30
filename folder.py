@@ -45,7 +45,8 @@ try:
         QApplication, QCheckBox, QComboBox, QFileDialog, QFrame,
         QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
         QLineEdit,
-        QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
+        QListWidget, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
+        QPushButton,
         QRadioButton, QScrollArea, QSpinBox, QStatusBar, QSplitter,
         QSystemTrayIcon,
         QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
@@ -213,6 +214,8 @@ _I18N: dict = {
     "Avsluta": "Quit",
     "🔽 Starta minimerad i systemfältet (tray)":
         "🔽 Start minimized to system tray",
+    "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
+    "🖨 Skriv ut igen": "🖨 Print again",
     "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
     "Pärmetikett Generator": "Label Generator",
     "Dag:": "Day:",
@@ -1305,6 +1308,20 @@ class MainWindow(QMainWindow):
         self.logg_dag_view.setMaximumBlockCount(5000)
         layout.addWidget(self.logg_dag_view)
 
+        # ── Utskriftshistorik + "Skriv ut igen" (#5, v1.14.1) ──
+        ut_group = QGroupBox("🖨 Utskriftshistorik (senaste 10)")
+        ut_v = QHBoxLayout(ut_group)
+        self.utskrift_list = QListWidget()
+        self.utskrift_list.setMaximumHeight(90)
+        ut_v.addWidget(self.utskrift_list)
+        ut_again = QPushButton("🖨 Skriv ut igen")
+        ut_again.setToolTip(
+            "Skriver ut den markerade PDF:en till standardskrivaren"
+        )
+        ut_again.clicked.connect(self._print_selected_again)
+        ut_v.addWidget(ut_again)
+        layout.addWidget(ut_group)
+
         self.logg_dag_combo.currentTextChanged.connect(
             lambda _t: self._render_logg_day()
         )
@@ -2153,8 +2170,49 @@ class MainWindow(QMainWindow):
         )
         self.open_file(Path(path))
 
+    def _populate_utskrift(self) -> None:
+        """Fyller utskriftshistoriken (senaste 10 ur dagloggarna)."""
+        self.utskrift_list.clear()
+        for entry in LoggModule.logg.print_history(days=3, limit=10):
+            tid = entry["ts"][11:16] or entry["ts"]
+            self.utskrift_list.addItem(f"{tid} — {entry['fil']}")
+
+    def _print_selected_again(self) -> None:
+        """Skriver ut markerade PDF:en igen (till standardskrivaren)."""
+        item = self.utskrift_list.currentItem()
+        if item is None:
+            QMessageBox.information(
+                self, "Utskrift", "Välj först en utskrift i listan."
+            )
+            return
+        fil = item.text().split("—")[-1].strip()
+        path = LabelModule.get_export_path(fil)
+        if not path.is_file():
+            QMessageBox.warning(
+                self, "Saknar fil",
+                f"{fil} finns inte i Export-mappen längre.",
+            )
+            return
+        if sys.platform.startswith("win") and hasattr(os, "startfile"):
+            try:
+                os.startfile(str(path), "print")  # noqa: S606
+                LoggModule.logg.log_app(
+                    f"Utskrift skickad till standardskrivaren: {fil}",
+                    kategori="UTSKRIFT",
+                )
+            except Exception as exc:
+                LoggModule.logg.log_error("PRINT", str(exc))
+                QMessageBox.warning(
+                    self, "Utskrift misslyckades", str(exc)
+                )
+        else:
+            QMessageBox.information(
+                self, "Utskrift", "Direktutskrift kräver Windows."
+            )
+
     def _refresh_loggar(self) -> None:
         """Fyller felloggen (aktiva fel), apploggen och dagsvyn."""
+        self._populate_utskrift()
         self._populate_logg_days()
         self._render_logg_day()
         self.fel_table.setSortingEnabled(False)  # korrekt ordning vid fyllning
@@ -2272,15 +2330,24 @@ class MainWindow(QMainWindow):
         """Startar om appen (efter lyckad uppdatering) — HÅRD regel:
         automatisk omstart och start efter alla uppdateringar.
 
-        os.execv ersätter processen med en färsk Python som kör samma
-        skript — startad via pythonw sker omstarten utan konsol.
+        subprocess.Popen startar en FÄRSK instans (pythonw = ingen
+        konsol, alla argument ärvs inte — ren start) och QApplication.
+        quit() stänger den gamla rent: tray-ikonen försvinner snyggt
+        och settings är redan sparade.
         """
         self.save_settings()
         LoggModule.logg.log_app(
             "Omstart efter uppdatering", kategori="UPPDATERING"
         )
         script = str(Path(__file__).resolve())
-        os.execv(sys.executable, [sys.executable, script])
+        try:
+            subprocess.Popen(
+                [sys.executable, script],
+                cwd=str(Path(__file__).resolve().parent),
+            )
+        except Exception as exc:
+            LoggModule.logg.log_error("RESTART", str(exc))
+        QApplication.quit()
 
     def _on_auto_update_toggled(self) -> None:
         self.save_settings()

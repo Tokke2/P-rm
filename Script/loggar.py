@@ -322,6 +322,32 @@ class LogManager:
                     print(f"[Loggar] Kunde inte radera {path.name}: {exc}")
         return deleted
 
+    def print_history(
+        self, days: int = 3, limit: int = 10,
+    ) -> List[Dict[str, str]]:
+        """Senaste utskrifterna ur dagloggarna (batch #3 #5).
+
+        Returnerar [{ts, fil}] — senaste först — lästa från poster med
+        kategori "UTSKRIFT" de senaste *days* dagarna, max *limit* st.
+        """
+        result: List[Dict[str, str]] = []
+        day = datetime.now()
+        for offset in range(days):
+            stamp = (day - timedelta(days=offset)).strftime("%Y-%m-%d")
+            entries = self._read(self.day_file_path(stamp))
+            # Senaste först: dagar nyast→äldst, inom dagen baklänges.
+            for entry in reversed(entries):
+                if entry.get("kategori") != "UTSKRIFT":
+                    continue
+                message = str(entry.get("meddelande", ""))
+                if ":" not in message:
+                    continue
+                fil = message.rsplit(":", 1)[-1].strip()
+                if not fil:
+                    continue
+                result.append({"ts": str(entry.get("ts", "")), "fil": fil})
+        return result[:max(1, limit)]
+
     def cleanup_archive(self, days: int = RENSA_EFTER_DAGAR) -> List[str]:
         """Raderar arkiverade loggar äldre än *days* dagar (standard 7)."""
         if days < 1:

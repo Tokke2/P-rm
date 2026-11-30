@@ -5,10 +5,24 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.13 — Sammanslagen & uppdaterad
+  Specifikation v7.14 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.14 — ÄNDRINGAR (2026-11-30, v1.14.1 — skriv ut igen + robust omstart)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT: "startar inte efter upd" — användaren låg på
+    1.13.0 när auto-omstarten (v1.14.0) inte fanns ännu; dessutom
+    förbättrades omstarten: subprocess.Popen([pythonw, script], cwd) +
+    QApplication.quit() i stället för os.execv (robustare på Windows,
+    tray stängs rent).
+  · #5 (batch #3): loggar.print_history(days=3, limit=10) — UTSKRIFT-
+    poster ur dagloggarna, senaste först (reversed inom dagen) →
+    Loggar-fliken: QListWidget "🖨 Utskriftshistorik (senaste 10)" +
+    "🖨 Skriv ut igen" (os.startfile print; varnar om fil saknas; ny
+    UTSKRIFT-post loggas → hamnar direkt i listan).
+  · Tester: 6 nya (test_utskrift_historik.py) — 210 totalt.
+-->
   v7.13 — ÄNDRINGAR (2026-11-30, v1.14.0 — auto-omstart + alltid minimerad + AGENTS-konsolidering)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL (regel-recap + "ja" till AGENTS.md-konsolidering).

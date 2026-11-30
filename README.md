@@ -6,6 +6,18 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.14.1 — "Skriv ut igen" (#5) + robustare omstart
+
+* **🖨 Utskriftshistorik (senaste 10)** på Loggar-fliken (batch #3 #5):
+  lista ur dagloggarna (kategori UTSKRIFT, senaste 3 dagarna) — markera
+  och klicka **"🖨 Skriv ut igen"** → PDF:en skickas direkt till
+  standardskrivaren; varnar om filen inte finns längre; varje ny utskrift
+  loggas i dagloggen och dyker upp i listan.
+* **Omstarten förbättrad (v1.14.0-regeln)**: `subprocess.Popen` +
+  `QApplication.quit()` i stället för `os.execv` — robustare på Windows
+  (ingen konsol-blink, tray-ikonen stängs rent, settings sparade före).
+* Tester: 6 nya — **210 st totalt**
+
 ### v1.14.0 — automatisk omstart efter uppdatering + alltid minimerad + AGENTS.md-konsolidering
 
 * **Automatisk omstart efter ALLA uppdateringar** (HÅRD regel, i
