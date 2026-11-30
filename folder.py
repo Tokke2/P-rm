@@ -627,6 +627,10 @@ class MainWindow(QMainWindow):
         self._build_logg_tab()
         self._build_menus()
         self._build_context_menu()
+        # P0-fix (v1.14.3): etikettrader skapas FÖRST här — efter ATT
+        # antal_spin (Inställningar-fliken) finns. Tidigare stod anropet
+        # i slutet av _build_generator_tab → AttributeError vid start.
+        self.update_label_fields(False)
 
         # Statusrad
         status = QLabel(
@@ -1123,8 +1127,6 @@ class MainWindow(QMainWindow):
                 pass
         splitter.splitterMoved.connect(self._on_splitter_moved)
         layout.addWidget(splitter)
-
-        self.update_label_fields(False)
 
     # ──────────────────────────────────────────────────────
     # INSTÄLLNINGAR-FLIK — här ställs allt in (v1.10.0)

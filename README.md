@@ -6,6 +6,19 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.14.3 — P0-RÄTTNING: appen startade inte (AttributeError antal_spin)
+
+* **P0:** `update_label_fields(False)` stod i slutet av
+  `_build_generator_tab` men läste `self.antal_spin` som skapas i
+  `_build_settings_tab` (körs efter) → **AttributeError vid varje
+  start** (P0-regression sedan v1.12.0-layouten). Fixen: anropet
+  flyttat till `__init__` efter ALLA `_build_*`-anrop.
+* **P0-vakttester (AST-baserade, 3 st)**: fångar buggklassen "metod
+  anropas under bygge men läser widget som skapas senare" — inkl.
+  lambda-medveten traversal (klick-callbacks körs vid signal, ej
+  bygge) och __init__-initieringar före byggena.
+* Tester: 3 nya — **219 st totalt**
+
 ### v1.14.2 — Uppdaterare.vbs: updatera även när appen ej startar
 
 * **NY fil `Uppdaterare.vbs`** i appmappen: dubbelklicka om appen inte

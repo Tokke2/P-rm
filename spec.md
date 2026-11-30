@@ -5,10 +5,26 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.15 — Sammanslagen & uppdaterad
+  Specifikation v7.16 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.16 — ÄNDRINGAR (2026-11-30, v1.14.3 — P0: startkrasch antal_spin)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT: AttributeError 'MainWindow' object has no
+    attribute 'antal_spin' vid start (install 1.13.0).
+  · ROTORSAK: v1.12.0-layouten lät update_label_fields(False) stå i
+    slutet av _build_generator_tab medan antal_spin flyttats till
+    _build_settings_tab (körs efter) → krasch vid VARJE start i
+    release 1.12.0–1.14.2 (statiska tester såg ej ordningen).
+  · FIX: anropet flyttat till __init__ efter alla _build_* (rad ~633).
+  · VAKTER: tests/test_p0_startup_order.py (3 AST-test: init-anrop
+    efter alla byggen; ingen _build_* anropar metod som läser widget
+    skapad i senare bygge; update_label_fields widgets finns före).
+    Lambda-medveten traversal (klick-callbacks ej byggtid) + __init__-
+    initieringar före första bygget räknas som tidiga.
+  · Tester: 219 totalt.
+-->
   v7.15 — ÄNDRINGAR (2026-11-30, v1.14.2 — Uppdaterare.vbs)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "gör en vbs fil för updatering om appen ej startar".
