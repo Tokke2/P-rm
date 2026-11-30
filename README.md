@@ -6,6 +6,19 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.13.0 — starta minimerad i tray + P1-fix: kryssrutor sparades aldrig
+
+* **🔽 Starta minimerad i systemfältet (tray)** — ny kryssruta på
+  Inställningar-fliken. Vid start: ingen ruta — bara tray-ikonen + en
+  notis; öppna via tray-menyn ("Visa Pärmetikett Generator"). Kräver att
+  systemfältet finns (annars startar fönstret normalt). Kombinera med
+  🚀 Autostart = appen öppnar sig osedd vid inloggning.
+* **P1-buggfix**: `minimize_to_tray` och `separate_row_pdfs`-kryssrorna
+  **sparades aldrig** (saknades i current_settings — gamla värden vann vid
+  omstart). Nu lästa från widgetarna; permanent vakttest.
+* §4 Ny additiv settings-nyckel: `start_minimized` (standard false).
+* Tester: 5 nya — **199 st totalt**
+
 ### v1.12.0 — layout-anpassning: dragbar panel-delning + logotyp i appen
 
 * **QSplitter mellan panelerna** — dra kanten mellan vänsterpanel och

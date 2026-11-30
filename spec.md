@@ -5,10 +5,25 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.11 — Sammanslagen & uppdaterad
+  Specifikation v7.12 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.12 — ÄNDRINGAR (2026-11-30, v1.13.0 — start minimerad i tray + P1-persistens)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "starta alltid minimerad i tray" + fråga om Inkscape
+    (SVAR: nej — PyMuPDF ingår sedan v1.10.1; användaren står på 1.8.1 i
+    loggen, fyra releaser efter logotyp-fixen).
+  · NY kryssruta "🔽 Starta minimerad i systemfältet (tray)"
+    (start_minimized_check) på Inställningar-fliken; main() skippar
+    window.show() när start_minimized + tray finns → tray-notis + logg
+    (kategori START); annars show() som vanligt (graciös fallback).
+  · P1-BUGGFIX: minimize_to_tray + separate_row_pdfs sparades ALDRIG —
+    de saknades i current_settings (toggle → save_settings skrev gamla
+    värden). Nu lästa från widgetarna; vakttest för alla tre.
+  · §4: ny additiv nyckel start_minimized (default False).
+  · Tester: 5 nya — 199 totalt.
+-->
   v7.11 — ÄNDRINGAR (2026-11-30, v1.12.0 — layout: splitter + brand-header)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL (med screenshot): "anpassa layout, fixa logan,

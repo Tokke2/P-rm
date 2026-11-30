@@ -211,6 +211,8 @@ _I18N: dict = {
     # Tray
     "Visa Pärmetikett Generator": "Show Pärmetikett Generator",
     "Avsluta": "Quit",
+    "🔽 Starta minimerad i systemfältet (tray)":
+        "🔽 Start minimized to system tray",
     "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
     "Pärmetikett Generator": "Label Generator",
     "Dag:": "Day:",
@@ -1208,6 +1210,16 @@ class MainWindow(QMainWindow):
         )
         self.tray_checkbox.toggled.connect(lambda _c: self.save_settings())
         app_v.addWidget(self.tray_checkbox)
+        self.start_minimized_check = QCheckBox(
+            "🔽 Starta minimerad i systemfältet (tray)"
+        )
+        self.start_minimized_check.setChecked(
+            bool(self.saved.get("start_minimized", False))
+        )
+        self.start_minimized_check.toggled.connect(
+            lambda _c: self.save_settings()
+        )
+        app_v.addWidget(self.start_minimized_check)
         self.separate_rows_check = QCheckBox(
             "📄 Skapa även en PDF per rad"
         )
@@ -1438,6 +1450,9 @@ class MainWindow(QMainWindow):
             "corner_marks": self.corner_marks_check.isChecked(),
             "logo_contrast": self.logo_contrast_check.isChecked(),
             "auto_update_daily": self.auto_update_checkbox.isChecked(),
+            "minimize_to_tray": self.tray_checkbox.isChecked(),
+            "separate_row_pdfs": self.separate_rows_check.isChecked(),
+            "start_minimized": self.start_minimized_check.isChecked(),
             "log_retention_days": self.log_retention_spin.value(),
             "label_count": self.antal_spin.value(),
             "last_logo_path": self.logo_path or "",
@@ -2346,7 +2361,17 @@ def main() -> None:
     if sys.platform.startswith("win"):
         app.setFont(QFont("Segoe UI", 10))
     window = MainWindow(saved)
-    window.show()
+    if saved.get("start_minimized") and getattr(window, "tray", None) is not None:
+        # Starta minimerad i tray — ingen ruta, bara tray-ikonen + notis.
+        window._tray_notify(
+            "Pärmetikett Generator",
+            "Appen startade minimerad — öppna via tray-ikonen.",
+        )
+        LoggModule.logg.log_app(
+            "App startad minimerad i tray", kategori="START"
+        )
+    else:
+        window.show()
     sys.exit(app.exec())
 
 
