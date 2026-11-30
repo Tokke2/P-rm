@@ -6,6 +6,22 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.2 — P0-INNEHÅLLSFIX: texten ritades ALDRIG i fill-läget ("helt toma" PDF:er)
+
+* **P0:** guarden i `draw_single_label` gjorde **tidig retur före
+  texten** i fill-läget (v1.10.0): `initial_lines` är alltid tom där →
+  alla PDF:er sedan v1.10.0 (verifikat + etiketter) fick **ram + logotyp
+  men ALDRIG text**. Bevisat med äkta PDF-test (reportlab → PyMuPDF-
+  extraktion: tom sträng före, "Januari 2026" efter).
+* **Nästan vita logotyper** på vit etikett får automatiskt **mörk
+  baksida** (primärfärgen #1E3A5F) — inverse kontrast vid sidan av den
+  befintliga vita baksidan för mörka logotyper.
+* **Fel aldrig tysta (HÅRD)**: logotypfel under PDF-ritningen loggas nu
+  på Loggar-fliken (kategori `LOGO_DRAW`) via `set_logo_error_sink` —
+  tidigare bara konsolen.
+* Tester: 8 nya äkta PDF-tester (text/logo i fill + non-fill, tom text,
+  mörk/vit baksida, logotypfel→logg, sink-koppling) — **240 st totalt**
+
 ### v1.15.1 — Tray-klick öppnar appen (ljud-rapport: "funkar ej att starta från tray")
 
 * **Klick på tray-ikonen öppnar nu appen** — vänsterklick och

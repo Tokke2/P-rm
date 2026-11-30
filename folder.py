@@ -2480,6 +2480,11 @@ def main() -> None:
     # behov — skriver ALDRIG över befintliga filer.
     BrandModule.ensure_local_brand(ASSETS_FOLDER)
     LabelModule.register_preferred_bold_font()
+    # HÅRD regel (fel aldrig tysta): logotypfel vid PDF-ritning →
+    # Loggar-fliken (kategori LOGO_DRAW) i stället för bara konsolen.
+    LabelModule.set_logo_error_sink(
+        lambda message: LoggModule.logg.log_error("LOGO_DRAW", message)
+    )
     # #9: självdiagnos — reparerar korrupt settings.json från intern backup
     SettingsModule.diagnose_settings()
     saved = SettingsModule.load_settings()

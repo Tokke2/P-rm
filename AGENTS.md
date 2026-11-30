@@ -179,10 +179,15 @@ appens teknik (se §12).
   logotypen överupplösas 3× före nersampling till 300 dpi, panel-bredder
   sparas avstaggerat (400 ms — ingen disk-skrivning per pixeldrag),
   listvyer 26 px-rader med tydlig markering.
+* **Innehåll i PDF:er verifieras med äkta PDF-tester** (v1.15.2):
+  reportlab-PDF skapas och text/logotyp extraheras (PyMuPDF) — en
+  rendering som "ser OK ut" räcker inte; fill-läget MÅSTE rita texten.
 * **Logotypmotor**: PyMuPDF (ingår i requirements) är huvudväg för
   SVG/PDF-logotyper — **Inkscape eller andra externa verktyg är ALDRIG
   ett krav** (valfria fallbacks: cairosvg → Inkscape). Logotypfel syns
-  på Loggar-fliken (`LOGO_LOAD`/`LOGO_DRAW`) — **aldrig tysta fel**.
+  på Loggar-fliken (`LOGO_LOAD`/`LOGO_DRAW` — v1.15.2: även fel under
+  PDF-ritningen via `set_logo_error_sink`) — **aldrig tysta fel**.
+  Nästan vita logotyper på vit etikett får automatiskt mörk baksida.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
 * **Inställningar**: egen underflik för att skapa profiler **endast i
   appar som använder profiler** (Pärmetikett Generator har profilhantering

@@ -5,10 +5,28 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.18 — Sammanslagen & uppdaterad
+  Specifikation v7.19 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.19 — ÄNDRINGAR (2026-11-30, v1.15.2 — P0: fill-läget ritade aldrig text)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshots): verifikat-PDF med 12 RAMAR helt
+    TOMA ("helt toma även om man val logotyp och verifikat").
+  · ROTORSAK (bevisad med repro): draw_single_label-guarden
+    "not has_text or not initial_lines" — i fill-läget (v1.10.0) är
+    initial_lines ALLTID tom (radbrytning hoppas över) → tidig retur
+    FÖRE texten. Alla fill-läge-PDF:er 1.10.0–1.15.1 saknade text
+    (ram + logotyp ritades). Statiska tester såg ej renderingen.
+  · FIX: guard → "not has_text or (not fill_text and not initial_lines)".
+  · INVERSE KONTRAST: luminance >= 0.93 (nästan vit logotyp) → mörk
+    baksida #1E3A5F (vit logotyp var osynlig på vit etikett).
+  · FEL ALDRIG TYSTA: set_logo_error_sink — logotypfel under PDF-
+    ritning → folder.py kopplar till log_error("LOGO_DRAW").
+  · TESTER: 8 nya ÄKTA PDF-tester (reportlab→PyMuPDF-extraktion av
+    text/bilder/ritobjekt/baksidefärg; sink-utlösning via trasig
+    ImageReader) — 240 totalt. AGENTS.md §11 uppdaterad.
+-->
   v7.18 — ÄNDRINGAR (2026-11-30, v1.15.1 — tray-klick öppnar appen)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT: "funkar ej att starta från tray" (+ screenshot:

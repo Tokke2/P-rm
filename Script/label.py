@@ -60,8 +60,20 @@ BARCODE_TEXT_GAP = 2 * mm          # mellanrum text ↔ streckkodsband
 BARCODE_BOTTOM_GAP = 1.5 * mm      # avstånd från etikettens nederkant
 
 # Automatisk logotypkontrast (#16)
+_logo_error_sink = None  # sätts av GUI:t → Loggar (HÅRD: fel ej tysta)
+
+
+def set_logo_error_sink(sink) -> None:
+    """Registrerar mottagare för logotypfel vid PDF-ritning (HÅRD regel:
+    fel aldrig tysta). sink(message) anropas istället för enbart print.""" 
+    global _logo_error_sink
+    _logo_error_sink = sink
+
+
 LOGO_CONTRAST_THRESHOLD = 0.55     # under detta värde anses logotypen mörk
-LOGO_CONTRAST_PAD = 2.0            # pt vit kant runt logotypen
+LOGO_CONTRAST_WHITE_THRESHOLD = 0.93  # över detta = nästan vit logotyp
+LOGO_CONTRAST_PAD = 2.0            # pt bakkantskant runt logotypen
+LABEL_BACKING_DARK = colors.HexColor("#1E3A5F")  # mörk baksida (primär)
 
 DPI = 300
 
@@ -615,7 +627,22 @@ def draw_single_label(
                     luminance = LogoModule.estimate_luminance(
                         prepared_logo_image
                     )
-                    if luminance is not None and luminance < LOGO_CONTRAST_THRESHOLD:
+                    if (
+                        luminance is not None
+                        and luminance >= LOGO_CONTRAST_WHITE_THRESHOLD
+                    ):
+                        # v1.15.2: nästan VIT logotyp på vit etikett blir
+                        # osynlig — mörk baksida (primärfärgen) bakom.
+                        canvas.setFillColor(LABEL_BACKING_DARK)
+                        canvas.setStrokeColor(LABEL_BACKING_DARK)
+                        canvas.roundRect(
+                            x_logo - LOGO_CONTRAST_PAD,
+                            y_logo - LOGO_CONTRAST_PAD,
+                            logo_w + 2 * LOGO_CONTRAST_PAD,
+                            logo_h + 2 * LOGO_CONTRAST_PAD,
+                            radius=2.0, stroke=1, fill=1,
+                        )
+                    elif luminance is not None and luminance < LOGO_CONTRAST_THRESHOLD:
                         canvas.setFillColor(colors.white)
                         canvas.setStrokeColor(colors.white)
                         canvas.roundRect(
@@ -632,8 +659,17 @@ def draw_single_label(
                 y_text_top = y_logo - settings.logo_text_spacing
             except Exception as exc:
                 print(f"[Etikett] Logotypfel: {exc}")
+                if _logo_error_sink is not None:
+                    try:
+                        _logo_error_sink(f"Logotypfel i PDF: {exc}")
+                    except Exception:
+                        pass
 
-    if not has_text or not initial_lines:
+    # P0-fix (v1.15.2): i fill-läget är initial_lines ALLTID tom (radbryt-
+    # ning hoppas över) — gamla guarden "not initial_lines" gjorde tidig
+    # retur FÖRE texten → alla fill-läge-PDF:er fick ram/logotyp men
+    # ALDRIG text. Returen nu bara när texten verkligen inte kan ritas.
+    if not has_text or (not fill_text and not initial_lines):
         # Streckkoden ritas även utan text (t.ex. rena kodetiketter).
         if barcode_band:
             _draw_barcode_band(
@@ -724,6 +760,7 @@ def _draw_barcode_band(
 
 
 __all__ = [
+    "set_logo_error_sink",
     "get_copyright_year",
     "get_copyright_notice",
     "get_export_folder",
