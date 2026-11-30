@@ -5,10 +5,26 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.16 — Sammanslagen & uppdaterad
+  Specifikation v7.17 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.17 — ÄNDRINGAR (2026-11-30, v1.15.0 — kvalitet & prestanda §11)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "gör allt bättre" → §11-stående kvalitetskraven.
+  · SKÄRPA: setHighDpiScaleFactorRoundingPolicy(PassThrough) FÖRE
+    QApplication i main() — 1:1-skala mot skärmens DPI (ingen grumlig
+    avrundning på 125/150 %).
+  · LOGOTYP: SVG_EXPORT_DPI_FACTOR 1.5 → 3.0 (skarpare nersampling,
+    300 dpi oförändrad; MM_TO_PIXELS-geometri orörd).
+  · ENERGI/DISK: _splitter_save_timer (QTimer singleShot 400 ms) —
+    _on_splitter_moved skriver INTE disk per pixeldrag; ny
+    _persist_splitter_sizes gör sparningen. Midnatt = en lång
+    singleShot (next_midnight_delay), ingen poll.
+  · MINNE: daemon-trådar + deleteLater-vakter.
+  · QSS: QListWidget/QTreeWidget 26 px-rader + hover + orange markering.
+  · Tester: 8 nya (test_kvalitet.py) — 227 totalt.
+-->
   v7.16 — ÄNDRINGAR (2026-11-30, v1.14.3 — P0: startkrasch antal_spin)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT: AttributeError 'MainWindow' object has no

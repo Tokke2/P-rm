@@ -172,7 +172,11 @@ appens teknik (se §12).
   bredd; allt synligt, minimal scroll.
 * **Design**: bättre logotyp (skarp, används överallt; vektor/redigerbar för
   tryck) och nya bättre ikoner; layout med **sparad dragbar panel-delning**
-  (QSplitter) + brand-header i appen (v1.12.0).
+  (QSplitter) + brand-header i appen (v1.12.0). Implementerade kvalitets-
+  defaults (v1.15.0): DPI skalar 1:1 (PassThrough, före QApplication),
+  logotypen överupplösas 3× före nersampling till 300 dpi, panel-bredder
+  sparas avstaggerat (400 ms — ingen disk-skrivning per pixeldrag),
+  listvyer 26 px-rader med tydlig markering.
 * **Logotypmotor**: PyMuPDF (ingår i requirements) är huvudväg för
   SVG/PDF-logotyper — **Inkscape eller andra externa verktyg är ALDRIG
   ett krav** (valfria fallbacks: cairosvg → Inkscape). Logotypfel syns

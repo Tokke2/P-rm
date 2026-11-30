@@ -34,7 +34,8 @@ from PIL import Image
 LOGO_MAX_WIDTH_MM = 50          # mm
 DPI = 300
 MM_TO_PIXELS = DPI / 25.4
-SVG_EXPORT_DPI_FACTOR = 1.5     # lite överupplösning → skarpare utskrift
+SVG_EXPORT_DPI_FACTOR = 3.0     # 3x överupplösning → skarpare
+                                # nersampling/utskrift (v1.15.0 §11)
 LOGO_MIN_TOP_MARGIN_PX = 5
 
 RASTER_FORMATS = {

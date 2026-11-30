@@ -570,6 +570,19 @@ QToolTip {{
     background: {PRIMARY}; color: white; border: none;
     padding: 6px 10px; border-radius: 6px; font-size: 9pt;
 }}
+
+/* Listor/träd (v1.15.0 §11 tydlighet): högre rader, tydlig markering */
+QListWidget, QTreeWidget {{
+    background: white; border: 1px solid #E1E8F0; border-radius: 6px;
+    outline: none;
+}}
+QListWidget::item, QTreeWidget::item {{
+    min-height: 26px; padding: 2px 6px; border-radius: 4px;
+}}
+QListWidget::item:hover, QTreeWidget::item:hover {{ background: #F4F8FC; }}
+QListWidget::item:selected, QTreeWidget::item:selected {{
+    background: #FDEBD2; color: {PRIMARY};
+}}
 """
 
 
@@ -602,6 +615,14 @@ class MainWindow(QMainWindow):
 
         self.label_rows: List[tuple] = []   # (QCheckBox, QPlainTextEdit)
         self._upd_thread: Optional[threading.Thread] = None
+        # v1.15.0 (§11 energi): avstaggerad sparning av panel-bredder —
+        # ingen disk-skrivning vid VARJE pixeldrag, bara 400 ms efter sista.
+        self._splitter_save_timer = QTimer(self)
+        self._splitter_save_timer.setSingleShot(True)
+        self._splitter_save_timer.setInterval(400)
+        self._splitter_save_timer.timeout.connect(
+            self._persist_splitter_sizes
+        )
         self._auto_upd_queue: "queue.Queue[dict]" = queue.Queue()
         self.tray = None                    # QSystemTrayIcon (om tillgänglig)
         self._tray_notice_shown = False
@@ -2091,15 +2112,20 @@ class MainWindow(QMainWindow):
     # ──────────────────────────────────────────────────────
 
     def _on_splitter_moved(self) -> None:
-        """Sparar panel-bredder så layouten är kvar vid nästa start."""
+        """Uppdaterar panel-bredderna i minnet + startar avstaggerad
+        disk-sparning (400 ms efter sista draget — energi/§11)."""
         try:
             splitter = self.centralWidget().layout().itemAt(0).widget()
             sizes = splitter.sizes()
             if len(sizes) == 2:
                 self.saved["splitter_sizes"] = f"{sizes[0]},{sizes[1]}"
-                self.save_settings()
+                self._splitter_save_timer.start()
         except Exception:
             pass
+
+    def _persist_splitter_sizes(self) -> None:
+        """Sparar panel-bredderna på disk (avstaggerad av timern)."""
+        self.save_settings()
 
     def _on_tab_changed(self, index: int) -> None:
         if self.tabs.tabText(index) == "Loggar":
@@ -2442,6 +2468,11 @@ def main() -> None:
     SettingsModule.diagnose_settings()
     saved = SettingsModule.load_settings()
     CURRENT_LANGUAGE = str(saved.get("gui_language", "sv")) or "sv"
+    # §11 skärpa (v1.15.0): skala 1:1 mot skärmens DPI (ingen avrundning
+    # till heltal) — skarpare text/kolumner på 125/150 %-skärmar.
+    QApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
     app = QApplication(sys.argv)
     app.setApplicationName("Pärmetikett Generator")
     app.setStyleSheet(build_qss())

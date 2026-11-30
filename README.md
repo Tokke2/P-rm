@@ -6,6 +6,22 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.0 — Kvalitet & prestanda: skärpa/DPI + energi + minne + tydlighet
+
+* **Skarpare på alla skärmar**: DPI skalar nu 1:1 (PassThrough, sätts
+  före QApplication) — ingen avrundning som ger grumlig text/UI på
+  125/150 %-skalning.
+* **Skarpare logotyp i tryck**: vektorrenderingen överupplösas 1.5× →
+  **3×** före nersampling till 300 dpi (bättre kant-AA, print-kvalitet).
+* **Energi/disk**: panel-bredder sparas nu **avstaggerat** (400 ms efter
+  sista draget) i stället för vid varje pixeldrag — markant färre
+  disk-skrivningar; midnatts-schemat är redan en lång timer (ingen poll).
+* **Minne**: alla bakgrundstrådar daemon; etikettrader städas med
+  deleteLater (vakter tillagd).
+* **Tydlighet**: listor/träd (Loggar-fliken, utskriftshistoriken) får
+  26 px-rader, hover + tydlig orange markering (QSS).
+* Tester: 8 nya kvalitets-vakter — **227 st totalt**
+
 ### v1.14.3 — P0-RÄTTNING: appen startade inte (AttributeError antal_spin)
 
 * **P0:** `update_label_fields(False)` stod i slutet av
