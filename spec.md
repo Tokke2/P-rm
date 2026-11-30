@@ -5,10 +5,26 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.10 — Sammanslagen & uppdaterad
+  Specifikation v7.11 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.11 — ÄNDRINGAR (2026-11-30, v1.12.0 — layout: splitter + brand-header)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL (med screenshot): "anpassa layout, fixa logan,
+    bättre överallt". Screenshot visade 1.8.1 (gamla suffix) + klämd
+    vänsterpanel (fixed 330) med avhuggna knappar + tom högersida.
+  · QSplitter(-horizontal) mellan vänsterpanel/etikettrader: stretch 0/1
+    (höger växer), ej collapsible, handle 6px + accent-hover i QSS.
+  · splitter_sizes ("vänster,höger") sparad vid splitterMoved →
+    settings (ny additiv nyckel), återställd vid start om båda ≥200.
+  · Vänsterpanel: setFixedWidth(330) → setMinimumWidth(330).
+  · BRAND-HEADER: 40px app_logotyp_128.png + "Pärmetikett Generator"
+    överst i vänsterpanelen (logotypen syns i appen; graciös fallback).
+  · Tooltip på arkivindex-knappen. QPixmap-import. i18n: app-namn.
+  · Sandbox-omstart igen (HEAD rullad till bas) — recovery före commit.
+  · Tester: 5 nya layout-vakter — 194 totalt.
+-->
   v7.10 — ÄNDRINGAR (2026-11-30, v1.11.0 — avancerat dagligt loggsystem)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "Avancerat dagligt loggsystem".

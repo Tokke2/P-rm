@@ -38,13 +38,16 @@ SkarmModule.ensure_no_console_streams()
 
 try:
     from PySide6.QtCore import QTimer, QUrl, Qt
-    from PySide6.QtGui import QAction, QDesktopServices, QFont, QIcon
+    from PySide6.QtGui import (
+        QAction, QDesktopServices, QFont, QIcon, QPixmap,
+    )
     from PySide6.QtWidgets import (
         QApplication, QCheckBox, QComboBox, QFileDialog, QFrame,
         QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
         QLineEdit,
         QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
-        QRadioButton, QScrollArea, QSpinBox, QStatusBar, QSystemTrayIcon,
+        QRadioButton, QScrollArea, QSpinBox, QStatusBar, QSplitter,
+        QSystemTrayIcon,
         QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
     )
 except ImportError as exc:  # tydligt fel i stället för traceback
@@ -209,6 +212,7 @@ _I18N: dict = {
     "Visa Pärmetikett Generator": "Show Pärmetikett Generator",
     "Avsluta": "Quit",
     "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
+    "Pärmetikett Generator": "Label Generator",
     "Dag:": "Day:",
     "Nivå:": "Level:",
     "Sök i loggen…": "Search the log…",
@@ -554,6 +558,8 @@ QScrollBar:horizontal {{ background: transparent; height: 8px; margin: 2px; }}
 QScrollBar::handle:horizontal {{ background: #B9C6D4; border-radius: 4px; min-width: 32px; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 
+QSplitter::handle {{ background: transparent; }}
+QSplitter::handle:hover {{ background: {ACCENT}; }}
 QStatusBar {{ background: white; border-top: 1px solid #E1E8F0; color: #6B7A8C; font-size: 8.5pt; }}
 QToolTip {{
     background: {PRIMARY}; color: white; border: none;
@@ -909,12 +915,31 @@ class MainWindow(QMainWindow):
         # ── VÄNSTER PANEL (scrollbar, bred 330 som tkinter) ──
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
-        left_scroll.setFixedWidth(330)
+        left_scroll.setMinimumWidth(330)
         left_scroll.setFrameShape(QFrame.NoFrame)
         left = QWidget()
         left_v = QVBoxLayout(left)
         left_v.setContentsMargins(8, 8, 8, 8)
         left_v.setSpacing(6)
+
+        # ── Logotyp-header (v1.12.0: logotypen syns i appen) ──
+        logo_file = ASSETS_FOLDER / "app_logotyp_128.png"
+        if logo_file.is_file():
+            header_row = QHBoxLayout()
+            brand = QLabel()
+            brand.setPixmap(QPixmap(str(logo_file)).scaled(
+                40, 40,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+            brand.setFixedSize(40, 40)
+            header_row.addWidget(brand)
+            name = QLabel("Pärmetikett Generator")
+            name.setObjectName("h1")
+            header_row.addWidget(name)
+            header_row.addStretch(1)
+            left_v.addLayout(header_row)
+
         left_scroll.setWidget(left)
         layout.addWidget(left_scroll)
 
@@ -982,6 +1007,9 @@ class MainWindow(QMainWindow):
         create_row.addWidget(print_btn)
         left_v.addLayout(create_row)
         arkivindex_btn = QPushButton("🗂 Skapa arkivindex (A4)")
+        arkivindex_btn.setToolTip(
+            "A4-ark med platskoder A1-01, A1-02 … för dina pärmar"
+        )
         arkivindex_btn.clicked.connect(self.create_arkivindex_pdf)
         left_v.addWidget(arkivindex_btn)
         export_btn = QPushButton("📤 Öppna Export-mappen")
@@ -1071,7 +1099,25 @@ class MainWindow(QMainWindow):
         self.rows_layout.setSpacing(4)
         rows_scroll.setWidget(self.rows_container)
         right_v.addWidget(rows_scroll)
-        layout.addWidget(right)
+
+        # QSplitter (v1.12.0): dra mellan panelerna — högerPanel växer
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.addWidget(left_scroll)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(0, 0)
+        splitter.setStretchFactor(1, 1)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(6)
+        saved_sizes = str(self.saved.get("splitter_sizes", "") or "")
+        if "," in saved_sizes:
+            try:
+                sizes = [int(x) for x in saved_sizes.split(",") if x.strip()]
+                if len(sizes) == 2 and all(s >= 200 for s in sizes):
+                    splitter.setSizes(sizes)
+            except ValueError:
+                pass
+        splitter.splitterMoved.connect(self._on_splitter_moved)
+        layout.addWidget(splitter)
 
         self.update_label_fields(False)
 
@@ -2009,6 +2055,17 @@ class MainWindow(QMainWindow):
     # ──────────────────────────────────────────────────────
     # LOGGAR-FLIK (§8)
     # ──────────────────────────────────────────────────────
+
+    def _on_splitter_moved(self) -> None:
+        """Sparar panel-bredder så layouten är kvar vid nästa start."""
+        try:
+            splitter = self.centralWidget().layout().itemAt(0).widget()
+            sizes = splitter.sizes()
+            if len(sizes) == 2:
+                self.saved["splitter_sizes"] = f"{sizes[0]},{sizes[1]}"
+                self.save_settings()
+        except Exception:
+            pass
 
     def _on_tab_changed(self, index: int) -> None:
         if self.tabs.tabText(index) == "Loggar":

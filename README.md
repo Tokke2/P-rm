@@ -6,6 +6,23 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.12.0 — layout-anpassning: dragbar panel-delning + logotyp i appen
+
+* **QSplitter mellan panelerna** — dra kanten mellan vänsterpanel och
+  etikettrader: bredderna **sparas** och återställs vid nästa start
+  (ny settings-nyckel `splitter_sizes`, additiv). Inga avhuggna
+  knapp-texter längre — panelen kan bli så bred som du vill.
+* **Logotypen syns nu i appen**: 40 px logotyp + "Pärmetikett Generator"
+  överst i vänsterpanelen (genereras lokalt som vanligt — finns den inte
+  hoppas headern graciöst över).
+* **Splitter-handtag med accent-effekt** vid hover (QSS); höger panel
+  växer prioriterat när fönstret blir större.
+* Verktygstips med full förklaring på arkivindex-knappen.
+* (Obs: din installation står på 1.8.1 — körd `python Script/updater.py`
+  så får du ALLT: modern design, Inställningar-flik, fyll-läge, logotyp-
+  fixen, dagloggen och denna layout-uppdatering.)
+* Tester: 5 nya layout-vakter — **194 st totalt**
+
 ### v1.11.0 — avancerat dagligt loggsystem
 
 * **En loggfil per dag** (`Loggar/dagar/2026-11-30.jsonl`) — varje händelse

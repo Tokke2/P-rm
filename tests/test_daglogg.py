@@ -144,3 +144,35 @@ class DagLoggGuiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LayoutV112Tests(unittest.TestCase):
+    """v1.12.0: layout-anpassning — QSplitter, logotyp-header, tooltips."""
+
+    def test_splitter_between_panels(self) -> None:
+        for fragment in (
+            "QSplitter(Qt.Orientation.Horizontal)",
+            "setChildrenCollapsible(False)",
+            "_on_splitter_moved", "splitter_sizes",
+        ):
+            self.assertIn(fragment, QT_SOURCE)
+
+    def test_splitter_persisted_in_settings(self) -> None:
+        self.assertIn('"splitter_sizes"', (
+            ROOT / "Script" / "settings_store.py"
+        ).read_text(encoding="utf-8"))
+        self.assertIn("splitterMoved.connect", QT_SOURCE)
+
+    def test_brand_header_in_left_panel(self) -> None:
+        # Logotypen syns i appen (40px ikon + namn överst i panelen)
+        self.assertIn("app_logotyp_128.png", QT_SOURCE)
+        self.assertIn("Pärmetikett Generator", QT_SOURCE)
+        self.assertIn("QPixmap(str(logo_file))", QT_SOURCE)
+
+    def test_left_panel_resizable_not_fixed(self) -> None:
+        self.assertIn("setMinimumWidth(330)", QT_SOURCE)
+        self.assertNotIn("setFixedWidth(330)", QT_SOURCE)
+
+    def test_splitter_handle_styled(self) -> None:
+        self.assertIn("QSplitter::handle", QT_SOURCE)
+        self.assertIn("QSplitter::handle:hover", QT_SOURCE)
