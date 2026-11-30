@@ -72,6 +72,31 @@ class FillLageInnehallTests(unittest.TestCase):
         _render(path, "Januari 2026", self.dark_logo, fill=False)
         self.assertIn("Januari 2026", _page(path).get_text())
 
+    def test_multiline_verifikat_each_part_own_centered_line(self) -> None:
+        """v1.15.4: VERIFIKAT\nDEC\n1\n2026 = 4 rader (EN för varje del),
+        centrerade — inte en lång rad med \n som glyfer (□)."""
+        path = self._pdf("multirad.pdf")
+        _render(path, "VERIFIKAT\nDEC\n1\n2026", self.dark_logo, fill=True)
+        rader = [
+            r for r in _page(path).get_text().strip().splitlines()
+            if r.strip()
+        ]
+        self.assertEqual(rader, ["VERIFIKAT", "DEC", "1", "2026"])
+
+    def test_multiline_filling_size_larger_than_initial(self) -> None:
+        """Gemensam font som FYLLER (större än 12 pt startstorlek)."""
+        import pymupdf as _pm
+        path = self._pdf("storlek.pdf")
+        _render(path, "VERIFIKAT\nDEC\n1\n2026", None, fill=True)
+        page = _page(path)
+        spans = []
+        for block in page.get_text("dict")["blocks"]:
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    if span["text"].strip():
+                        spans.append(span["size"])
+        self.assertTrue(spans and max(spans) > 12.0, spans)
+
     def test_empty_text_still_draws_frame_and_logo(self) -> None:
         path = self._pdf("tom.pdf")
         _render(path, "", self.dark_logo, fill=True)
@@ -109,6 +134,42 @@ class LogotypKontrastTests(unittest.TestCase):
             ),
             f"ingen mörk baksida hittades: {fills}",
         )
+
+    def test_white_logo_dark_backing_even_unchecked(self) -> None:
+        """v1.15.4: vit logotyp på vit etikett = osynlig — mörk baksida
+        gäller ALLTID, även när kontrast-kryssrutan är av."""
+        path = str(Path(self.tmp.name) / "vit_av.pdf")
+        _render(path, "Maj 2026", self.white_logo, fill=True,
+                contrast=False)
+        fills = [
+            d.get("fill")
+            for d in _page(path).get_drawings() if d.get("fill")
+        ]
+        dark = (30 / 255, 58 / 255, 95 / 255)
+        self.assertTrue(
+            any(
+                f and abs(f[0] - dark[0]) < 0.02
+                and abs(f[1] - dark[1]) < 0.02
+                and abs(f[2] - dark[2]) < 0.02
+                for f in fills
+            ),
+            f"ingen mörk baksida utan kryssruta: {fills}",
+        )
+
+    def test_dark_logo_no_backing_when_unchecked(self) -> None:
+        """Mörk logotyp + av-kryssruta → ingen baksida alls (som förut)."""
+        path = str(Path(self.tmp.name) / "mork_av.pdf")
+        mork = Image.new("RGBA", (200, 60), (10, 10, 10, 255))
+        _render(path, "Juni 2026", mork, fill=True, contrast=False)
+        fills = [
+            d.get("fill")
+            for d in _page(path).get_drawings() if d.get("fill")
+        ]
+        self.assertEqual(fills, [], fills)
+
+    def test_logo_contrast_default_true(self) -> None:
+        from Script import settings_store
+        self.assertIs(settings_store.DEFAULT_SETTINGS["logo_contrast"], True)
 
     def test_dark_logo_keeps_white_backing(self) -> None:
         path = str(Path(self.tmp.name) / "mork.pdf")

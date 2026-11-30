@@ -6,6 +6,20 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.4 — Verifikat 4 centrerade rader + logotypen ALLTID synlig
+
+* **Verifikatet nu som önskat: varje del på egen rad, centrerad** —
+  VERIFIKAT / DEC / 1 / 2026 (fyra rader, gemensam font som fyller
+  etiketten). Rotorsaken: texten var redan flerradig, men fill-läget
+  ritade `\n` som glyfer (□-tecknen i den gamla PDF:en) på EN rad.
+* **Logotypen ALLTID synlig**: nästan vita logotyper (t.ex. Tadega AB)
+  på vit etikett får **mörk baksida ALLTID** — oberoende av
+  kontrast-kryssrutan (den styr den vita baksidan för mörka logotyper).
+  `logo_contrast` default **true**.
+* Tester: 5 nya äkta PDF-tester (4-raders-extraktion, fyllande storlek,
+  mörk baksida utan kryssruta, ingen baksida för mörk logotyp utan
+  kryssruta, default) — **252 st totalt**
+
 ### v1.15.3 — P0: "Skapa valt antal / månad" fungerade aldrig ("måste vara 1–12" trots 2)
 
 * **P0:** `verifikat_one.clicked.connect(self.create_verifikat_pdf)`

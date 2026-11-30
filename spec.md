@@ -5,10 +5,27 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.20 — Sammanslagen & uppdaterad
+  Specifikation v7.21 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.21 — ÄNDRINGAR (2026-11-30, v1.15.4 — verifikat 4 rader + logotyp alltid synlig)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshots): "VERIFIKAT DEC 1 — ny rad på varje
+    och centrerad, logotypen saknas även efter jag valt".
+  · ROTORSAK 1: build_verifikat_texts returnerar redan
+    "VERIFIKAT\\nDEC\\n1\\nÅR" — men fill-läget ritade \\n som glyfer
+    (□) på EN rad. FIX: fill-vägen respekterar explicit \\n som egna
+    centrerade rader; NY _fit_lines (gemensam font: breddaste raden
+    fyller bredden + alla rader fyller höjden); text_line_count =
+    antal \\n-rader (logotypen storlekssätts rätt ovanför blocket).
+  · ROTORSAK 2: Tadega-logotypen nästan VIT → osynlig på vit etikett
+    när logo_contrast-kryssrutan av. FIX: inverse-kontrast (vit
+    logotyp → mörk baksida #1E3A5F) gäller ALLTID; kryssrutan styr
+    endast den vita baksidan för mörka logotyper. logo_contrast
+    default true (§4: sparade värden vinner via _coerce).
+  · Tester: 5 nya äkta PDF-tester — 252 totalt.
+-->
   v7.20 — ÄNDRINGAR (2026-11-30, v1.15.3 — P0: verifikat-knappen + Qt checked)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARFRÅGA: "varför, när det är och alltid ska vara 2 per månad

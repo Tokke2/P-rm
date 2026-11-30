@@ -283,7 +283,9 @@ class SettingsNyaNycklarTests(unittest.TestCase):
         self.assertEqual(data["verifikat_language"], "se")
         self.assertFalse(data["barcode_labels"])
         self.assertFalse(data["corner_marks"])
-        self.assertFalse(data["logo_contrast"])
+        # v1.15.4: logo_contrast default True (vit logotyp på vit etikett
+        # = osynlig — inverse-kontrast gäller ändå alltid).
+        self.assertTrue(data["logo_contrast"])
 
     def test_new_values_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

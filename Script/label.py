@@ -513,6 +513,35 @@ FILL_TEXT_MARGIN_PT = 5.0     # "5px från kanterna" (pt ≈ px vid 72 dpi)
 FILL_MAX_FONT_PT = 400.0      # vettig övre gräns för fyll-läget
 
 
+def _fit_lines(
+    canvas: Canvas,
+    lines: List[str],
+    font_name: str,
+    avail_width: float,
+    avail_height: float,
+    line_spacing: float = 1.0,
+) -> float:
+    """Fontstorlek så att FLERA explicita rader fyller utrymmet (v1.15.4).
+
+    Verifikatet kommer med egna radbrytningar (VERIFIKAT\nDEC\n1\nÅR) —
+    storleken väljs så att den BREDDASTE raden fyller bredden OCH alla
+    rader tillsammans fyller höjden (minst av de två, FILL_MAX_FONT_PT-
+    tak). Radradering centrerad sköts av draw_single_label.
+    """
+    clean = [line.strip() for line in lines if line and line.strip()]
+    if not clean or avail_width <= 0 or avail_height <= 0:
+        return 1.0
+    widest_at_1 = max(
+        (canvas.stringWidth(line, font_name, 1.0) for line in clean),
+        default=0.0,
+    )
+    if widest_at_1 <= 0:
+        return 1.0
+    by_width = avail_width / widest_at_1
+    by_height = avail_height / max(0.01, len(clean) * line_spacing)
+    return max(1.0, min(by_width, by_height, FILL_MAX_FONT_PT))
+
+
 def _fit_single_line(
     canvas: Canvas,
     text_content: str,
@@ -591,8 +620,15 @@ def draw_single_label(
         initial_lines = _break_text_into_lines(
             text_content, canvas, font_name, font_size, max_text_width
         )
-    # Antal textrader (fyll-läget = alltid exakt 1 rad).
-    text_line_count = len(initial_lines) or (1 if has_text else 0)
+    # Antal textrader (fyll-läget: explicit \n = flera rader, v1.15.4;
+    # annars exakt 1 rad).
+    fill_lines_hint = (
+        [line for line in text_content.split("\n") if line.strip()]
+        if has_text and fill_text and "\n" in text_content else []
+    )
+    text_line_count = (
+        len(initial_lines) or len(fill_lines_hint) or (1 if has_text else 0)
+    )
 
     # Streckkod i underkanten (#2) — reserverar ett band nedtill.
     barcode_band = 0.0
@@ -623,35 +659,44 @@ def draw_single_label(
                 )
                 # Automatisk logotypkontrast (#16): mörk logotyp får en
                 # vit, rundad baksida så den förblir tydlig.
-                if logo_contrast:
-                    luminance = LogoModule.estimate_luminance(
-                        prepared_logo_image
+                # v1.15.4: inverse-kontrast ALLTID — nästan VIT logotyp
+                # på vit etikett är osynlig oavsett kryssrutan (användar-
+                # rapport: "logotypen saknas även efter jag valt"). Den
+                # VITA baksidan för MÖRKA logotyper styrs fortfarande av
+                # kryssrutan (logo_contrast).
+                luminance = LogoModule.estimate_luminance(
+                    prepared_logo_image
+                )
+                if (
+                    luminance is not None
+                    and luminance >= LOGO_CONTRAST_WHITE_THRESHOLD
+                ):
+                    # v1.15.2/1.15.4: nästan VIT logotyp på vit etikett
+                    # blir osynlig — mörk baksida (primärfärgen) bakom,
+                    # ALLTID (oberoende av kryssrutan).
+                    canvas.setFillColor(LABEL_BACKING_DARK)
+                    canvas.setStrokeColor(LABEL_BACKING_DARK)
+                    canvas.roundRect(
+                        x_logo - LOGO_CONTRAST_PAD,
+                        y_logo - LOGO_CONTRAST_PAD,
+                        logo_w + 2 * LOGO_CONTRAST_PAD,
+                        logo_h + 2 * LOGO_CONTRAST_PAD,
+                        radius=2.0, stroke=1, fill=1,
                     )
-                    if (
-                        luminance is not None
-                        and luminance >= LOGO_CONTRAST_WHITE_THRESHOLD
-                    ):
-                        # v1.15.2: nästan VIT logotyp på vit etikett blir
-                        # osynlig — mörk baksida (primärfärgen) bakom.
-                        canvas.setFillColor(LABEL_BACKING_DARK)
-                        canvas.setStrokeColor(LABEL_BACKING_DARK)
-                        canvas.roundRect(
-                            x_logo - LOGO_CONTRAST_PAD,
-                            y_logo - LOGO_CONTRAST_PAD,
-                            logo_w + 2 * LOGO_CONTRAST_PAD,
-                            logo_h + 2 * LOGO_CONTRAST_PAD,
-                            radius=2.0, stroke=1, fill=1,
-                        )
-                    elif luminance is not None and luminance < LOGO_CONTRAST_THRESHOLD:
-                        canvas.setFillColor(colors.white)
-                        canvas.setStrokeColor(colors.white)
-                        canvas.roundRect(
-                            x_logo - LOGO_CONTRAST_PAD,
-                            y_logo - LOGO_CONTRAST_PAD,
-                            logo_w + 2 * LOGO_CONTRAST_PAD,
-                            logo_h + 2 * LOGO_CONTRAST_PAD,
-                            radius=2.0, stroke=1, fill=1,
-                        )
+                elif (
+                    logo_contrast
+                    and luminance is not None
+                    and luminance < LOGO_CONTRAST_THRESHOLD
+                ):
+                    canvas.setFillColor(colors.white)
+                    canvas.setStrokeColor(colors.white)
+                    canvas.roundRect(
+                        x_logo - LOGO_CONTRAST_PAD,
+                        y_logo - LOGO_CONTRAST_PAD,
+                        logo_w + 2 * LOGO_CONTRAST_PAD,
+                        logo_h + 2 * LOGO_CONTRAST_PAD,
+                        radius=2.0, stroke=1, fill=1,
+                    )
                 canvas.drawImage(
                     ImageReader(prepared_logo_image),
                     x_logo, y_logo, logo_w, logo_h, mask="auto",
@@ -684,14 +729,26 @@ def draw_single_label(
     avail_height = max(0.0, y_text_top - y_text_bottom)
 
     if fill_text:
-        # Fyll-läge (v1.10.0): EN rad som fyller utrymmet med 5 px
-        # marginal från kanterna — texten delas ALDRIG upp.
-        lines = [text_content]
-        font_size = _fit_single_line(
-            canvas, text_content, font_name,
-            width - 2 * FILL_TEXT_MARGIN_PT, avail_height,
-            settings.line_spacing,
+        # Fyll-läge (v1.10.0): texten delas ALDRIG upp automatiskt — men
+        # EXPLICITA radbrytningar (\n, v1.15.4) respekteras som egna
+        # centrerade rader (verifikatet: VERIFIKAT / DEC / 1 / ÅR) med
+        # gemensam font som fyller utrymmet.
+        lines = (
+            text_content.split("\n") if "\n" in text_content
+            else [text_content]
         )
+        if len(lines) > 1:
+            font_size = _fit_lines(
+                canvas, lines, font_name,
+                width - 2 * FILL_TEXT_MARGIN_PT, avail_height,
+                settings.line_spacing,
+            )
+        else:
+            font_size = _fit_single_line(
+                canvas, text_content, font_name,
+                width - 2 * FILL_TEXT_MARGIN_PT, avail_height,
+                settings.line_spacing,
+            )
         canvas.setFont(font_name, font_size)
     else:
         lines = initial_lines
