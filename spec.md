@@ -5,10 +5,26 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.19 — Sammanslagen & uppdaterad
+  Specifikation v7.20 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.20 — ÄNDRINGAR (2026-11-30, v1.15.3 — P0: verifikat-knappen + Qt checked)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARFRÅGA: "varför, när det är och alltid ska vara 2 per månad
+    vid verifikat" — felet "måste vara 1–12" trots Lappar: 2.
+  · ROTORSAK: verifikat_one.clicked.connect(self.create_verifikat_pdf)
+    → Qt skickar checked=False in i per_month → int(False)=0 →
+    ValueError. Knappen fungerade ALDRIG i Qt-versionen (BÅDA-knappen
+    utan parametrar fungerade — därför fungerade 1.8.1-loggens skapande).
+  · FIX 1: lambda-koppling (_checked=False) för verifikat_one.
+  · FIX 2: bool-vakt i create_verifikat_pdf (isinstance bool → fältet).
+  · FIX 3: create_pdf-knappen samma lambda-mönster (fungerade av
+    misstag: checked=False == print_after=False).
+  · VAKT: test_signal_kopplingar.py — AST-svep förbjuder direkt
+    .connect(self.M) där M har positionella parametrar; 2-per-månad
+    giltig + default 2 + sparas. 7 nya tester — 247 totalt.
+-->
   v7.19 — ÄNDRINGAR (2026-11-30, v1.15.2 — P0: fill-läget ritade aldrig text)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshots): verifikat-PDF med 12 RAMAR helt

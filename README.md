@@ -6,6 +6,22 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.3 — P0: "Skapa valt antal / månad" fungerade aldrig ("måste vara 1–12" trots 2)
+
+* **P0:** `verifikat_one.clicked.connect(self.create_verifikat_pdf)`
+  skickade Qt:s `checked=False` in i parametern `per_month` →
+  `int(False)=0` → felet "Antalet lappar per månad måste vara 1–12"
+  **trots att fältet visade 2**. Knappen fungerade ALDRIG i Qt-versionen
+  ("Skapa BÅDA" utan parametrar fungerade — därav de gamla lyckade
+  skapandena). Fix: lambda-koppling + bool-vakt (bool är aldrig antal —
+  fältet vinner).
+* **"SKAPA PDF"-knappen** städad samma sätt (fungerade bara av
+  misstag: checked=False råkar vara rätt värde).
+* **AST-vakttäcke (7 nya tester):** ingen `.connect(self.M)` får längre
+  peka på metod med positionella parametrar — buggklassen förbjuden.
+* 2 per månad är **default + sparas** (din standard står kvar i fältet).
+* Tester: **247 st totalt**
+
 ### v1.15.2 — P0-INNEHÅLLSFIX: texten ritades ALDRIG i fill-läget ("helt toma" PDF:er)
 
 * **P0:** guarden i `draw_single_label` gjorde **tidig retur före

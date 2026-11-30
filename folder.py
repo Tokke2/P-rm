@@ -1045,7 +1045,9 @@ class MainWindow(QMainWindow):
         create_row = QHBoxLayout()
         create = QPushButton("📄 SKAPA PDF")
         create.setObjectName("accent")
-        create.clicked.connect(self.create_pdf)
+        # v1.15.3: lambda — direkt connect skickar Qt:s checked=False
+        # in i print_after (happade att bli rätt värde, men osäkert).
+        create.clicked.connect(lambda _checked=False: self.create_pdf())
         create_row.addWidget(create)
         print_btn = QPushButton("🖨 Skriv ut direkt")
         print_btn.clicked.connect(lambda: self.create_pdf(print_after=True))
@@ -1119,7 +1121,12 @@ class MainWindow(QMainWindow):
         self._update_verifikat_info()
 
         verifikat_one = QPushButton("🧾 Skapa valt antal / månad")
-        verifikat_one.clicked.connect(self.create_verifikat_pdf)
+        # P0-fix (v1.15.3): direkt connect skickade Qt:s checked=False
+        # in i per_month-parametern → int(False)=0 → "måste vara 1–12"
+        # trots att fältet visar 2. Lambda sväljer signatur-argumentet.
+        verifikat_one.clicked.connect(
+            lambda _checked=False: self.create_verifikat_pdf()
+        )
         verifikat_v.addWidget(verifikat_one)
         verifikat_both = QPushButton("🧾 Skapa BÅDA (1 & 2 per månad)")
         verifikat_both.setObjectName("accent")
@@ -1999,8 +2006,12 @@ class MainWindow(QMainWindow):
         self.on_logo_top_changed(save=False)
         try:
             year = VerifikatModule.validate_year(self.year_spin.value())
+            # v1.15.3: bool (Qt checked) är ALDRIG ett antal — använd
+            # fältet (default 2 per månad) i så fall.
             count = VerifikatModule.validate_per_month(
-                self.per_month_spin.value() if per_month is None else per_month
+                self.per_month_spin.value()
+                if per_month is None or isinstance(per_month, bool)
+                else per_month
             )
             period = VerifikatModule.validate_period_mode(
                 self.period_combo.currentText()
