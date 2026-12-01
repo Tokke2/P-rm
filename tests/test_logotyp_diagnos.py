@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from Script import label as LabelModule  # noqa: E402
 from Script import logotyp as LogoModule  # noqa: E402
 
 HTML_SIDAN = (
@@ -124,6 +125,72 @@ class DiagnosTests(unittest.TestCase):
         self.assertIn("LogoModule.last_logo_error()", src)
         self.assertIn("ORSAK: {orsak}", src)
         self.assertIn('"LOGO_LOAD"', src)
+
+
+class SkuggaTests(unittest.TestCase):
+    """v1.15.7: estimate_logo_shade — klassificering på ENBART opaka
+    pixlar. Regression: mean-luminans-mot-vitt felklassade tunna svarta
+    textlogotyper som "vit" → mörkt band bakom → text osynlig."""
+
+    def setUp(self) -> None:
+        from PIL import Image, ImageDraw, ImageFont
+        self.Image, self.ImageDraw = Image, ImageDraw
+        try:
+            self.font = ImageFont.truetype(
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 28
+            )
+        except Exception:
+            self.font = ImageFont.load_default()
+
+    def test_thin_black_text_on_transparent_is_dark(self) -> None:
+        """ANVÄNDAR-FALLET: svart text, transparent bg — ALDRIG 'light'."""
+        img = self.Image.new("RGBA", (590, 78), (0, 0, 0, 0))
+        self.ImageDraw.Draw(img).text(
+            (5, 20), "TADEGA AB", font=self.font, fill=(0, 0, 0, 255)
+        )
+        self.assertEqual(LogoModule.estimate_logo_shade(img), "dark")
+
+    def test_white_rect_is_light(self) -> None:
+        img = self.Image.new("RGBA", (100, 40), (255, 255, 255, 255))
+        self.assertEqual(LogoModule.estimate_logo_shade(img), "light")
+
+    def test_white_bg_with_dark_text_is_mixed(self) -> None:
+        img = self.Image.new("RGBA", (200, 60), (255, 255, 255, 255))
+        self.ImageDraw.Draw(img).text(
+            (5, 12), "TADEGA", font=self.font, fill=(0, 0, 0, 255)
+        )
+        self.assertEqual(LogoModule.estimate_logo_shade(img), "mixed")
+
+    def test_no_opaque_pixels_is_none(self) -> None:
+        img = self.Image.new("RGBA", (100, 40), (0, 0, 0, 0))
+        self.assertIsNone(LogoModule.estimate_logo_shade(img))
+        self.assertIsNone(LogoModule.estimate_logo_shade(None))
+
+    def test_thin_black_logo_gets_no_dark_backing_in_pdf(self) -> None:
+        """Ände-till-ände: tunn svart logotyp i verifikat → INGET mörkt
+        band (svart text 100% synlig på vit etikett)."""
+        import io
+        from reportlab.pdfgen.canvas import Canvas
+        import pymupdf
+        img = self.Image.new("RGBA", (590, 78), (0, 0, 0, 0))
+        self.ImageDraw.Draw(img).text(
+            (5, 20), "TADEGA AB", font=self.font, fill=(0, 0, 0, 255)
+        )
+        c = Canvas("/tmp/skugga_test.pdf", pagesize=(595.27, 841.89))
+        LabelModule.draw_single_label(
+            c, 28.35, 841.89 - 28.35 - 181.42, 161.57, 181.42,
+            "VERIFIKAT\nDEC\n1\n2026",
+            prepared_logo_image=img, fill_text=True, logo_contrast=True,
+        )
+        c.save()
+        page = pymupdf.open("/tmp/skugga_test.pdf")[0]
+        dark_blue = [
+            dr for dr in page.get_drawings()
+            if dr.get("fill") and abs(dr["fill"][0] - 30 / 255) < 0.02
+            and abs(dr["fill"][2] - 95 / 255) < 0.02
+        ]
+        self.assertEqual(dark_blue, [], "mörkt band bakom svart logotyp!")
+        self.assertGreaterEqual(len(page.get_images()), 1)
 
 
 if __name__ == "__main__":

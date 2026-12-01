@@ -659,21 +659,17 @@ def draw_single_label(
                 )
                 # Automatisk logotypkontrast (#16): mörk logotyp får en
                 # vit, rundad baksida så den förblir tydlig.
-                # v1.15.4: inverse-kontrast ALLTID — nästan VIT logotyp
-                # på vit etikett är osynlig oavsett kryssrutan (användar-
-                # rapport: "logotypen saknas även efter jag valt"). Den
-                # VITA baksidan för MÖRKA logotyper styrs fortfarande av
-                # kryssrutan (logo_contrast).
-                luminance = LogoModule.estimate_luminance(
-                    prepared_logo_image
-                )
-                if (
-                    luminance is not None
-                    and luminance >= LOGO_CONTRAST_WHITE_THRESHOLD
-                ):
-                    # v1.15.2/1.15.4: nästan VIT logotyp på vit etikett
-                    # blir osynlig — mörk baksida (primärfärgen) bakom,
-                    # ALLTID (oberoende av kryssrutan).
+                # v1.15.7: klassificering på ENBART opaka pixlar
+                # (estimate_logo_shade) — gamla mean-luminans-mot-vitt
+                # felklassade tunna svarta textlogotyper (täckning < ~7 %)
+                # som "vit logotyp" → mörkt band → svart text osynlig
+                # (användar-rapport: "storleken är bra men färgen på
+                # fonten ska vara 100% svart").
+                skugga = LogoModule.estimate_logo_shade(prepared_logo_image)
+                if skugga == "light":
+                    # Äkta VIT logotyp (nästan alla opaka pixlar ljusa)
+                    # på vit etikett blir osynlig — mörk baksida bakom,
+                    # ALLTID (oberoende av kryssrutan, v1.15.4).
                     canvas.setFillColor(LABEL_BACKING_DARK)
                     canvas.setStrokeColor(LABEL_BACKING_DARK)
                     canvas.roundRect(
@@ -683,11 +679,10 @@ def draw_single_label(
                         logo_h + 2 * LOGO_CONTRAST_PAD,
                         radius=2.0, stroke=1, fill=1,
                     )
-                elif (
-                    logo_contrast
-                    and luminance is not None
-                    and luminance < LOGO_CONTRAST_THRESHOLD
-                ):
+                elif logo_contrast and skugga == "dark":
+                    # Mörk logotyp (t.ex. svart text på transparent bg) —
+                    # vit baksida om kryssrutan är på (HÅRD: svart text
+                    # på vit etikett syns ÄN utan baksida).
                     canvas.setFillColor(colors.white)
                     canvas.setStrokeColor(colors.white)
                     canvas.roundRect(

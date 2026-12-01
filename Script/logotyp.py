@@ -668,7 +668,7 @@ def load_and_resize_logo(
 
 
 # ──────────────────────────────────────────────────────────
-# LUMINANS — förslag #16: automatisk logotypkontrast
+# LOGOTYP-SHÄGGA (v1.15.7) — klassificering på ENBART opaka pixlar
 # ──────────────────────────────────────────────────────────
 
 def estimate_luminance(img: Optional[Image.Image]) -> Optional[float]:
@@ -742,6 +742,56 @@ def list_logos_in_folder(folder: Optional[Path] = None) -> List[Path]:
     )
 
 
+def estimate_logo_shade(
+    img: Optional[Image.Image], sample_width: int = 200,
+) -> Optional[str]:
+    """Klassificerar logotypens färg utifrån ENBART opaka pixlar (v1.15.7).
+
+    Returnerar:
+      * "light"  — nästan ALLA opaka pixlar är ljusa (vit ordmärkes-
+                   logotyp) → mörk baksida behövs för synlighet.
+      * "dark"   — mestadels mörka opaka pixlar (t.ex. svart text på
+                   transparent bakgrund) → vit baksida är NICE-TO-HAVE
+                   (kryssrutan), ALDRIG mörk baksida.
+      * "mixed"  — både ljusa och mörka (t.ex. vit bg + svart text) →
+                   självkontrast, ingen baksida behövs.
+      * None     — inga opaka pixlar (render-vakten fångar fallet).
+
+    Skäl: gamla mean-luminans-mot-vitt felklassade tunna svarta
+    textlogotyper (täckning < ~7 %) som "vit logotyp" → mörkt band
+    bakom → svart text osynlig (användar-rapport v1.15.7). Nedskalad
+    analys (max 200 px bred) för hastighet.
+    """
+    if img is None:
+        return None
+    try:
+        rgba = img.convert("RGBA")
+        if rgba.width == 0 or rgba.height == 0:
+            return None
+        small = rgba
+        if rgba.width > sample_width:
+            small = rgba.copy()
+            small.thumbnail((sample_width, sample_width * 4))
+        grå: List[float] = []
+        for r, g, b, a in small.getdata():
+            if a >= 128:  # endast opaka pixlar räknas
+                grå.append(0.299 * r + 0.587 * g + 0.114 * b)
+        if not grå:
+            return None
+        total = len(grå)
+        mörka = sum(1 for v in grå if v < 100) / total
+        ljusa = sum(1 for v in grå if v >= 200) / total
+        if ljusa >= 0.92 and mörka <= 0.02:
+            # 'light' kräver INGA mörka pixlar — vit bg + svart text har
+            # mörkt innehåll som INTE får gömmas bakom mörk baksida.
+            return "light"   # äkta vit logotyp → mörk baksida ALLTID
+        if mörka >= 0.55:
+            return "dark"    # mörk logotyp → vit baksida om kryssruta
+        return "mixed"
+    except Exception:
+        return None
+
+
 __all__ = [
     "get_copyright_year",
     "get_copyright_notice",
@@ -759,6 +809,7 @@ __all__ = [
     "select_logo_file",
     "load_and_resize_logo",
     "estimate_luminance",
+    "estimate_logo_shade",
     "compute_centered_logo_position",
     "list_logos_in_folder",
     "RASTER_FORMATS",

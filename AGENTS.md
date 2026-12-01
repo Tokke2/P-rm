@@ -193,7 +193,12 @@ appens teknik (se §12).
   SVG:ar som renderar HELT transparent (inget innehåll) avvisas med
   export-tips (PNG/PDF/Create Outlines); vita logotyper laddas (mörk
   baksida sköter synligheten). MuPDF hanterar text/CSS/viewBox/defs
-  i SVG (bevisat med pixelanalys).
+  i SVG (bevisat med pixelanalys). v1.15.7: kontrast-klassificeringen
+  använder ENBART opaka pixlar (estimate_logo_shade: light/dark/mixed)
+  — gamla mean-luminans-mot-vitt felklassade tunna svarta textlogotyper
+  (täckning < ~7 %) som "vit" → mörkt band bakom → svart text osynlig;
+  nu: svart text på vit etikett (100 % svart), vit ordmärkeslogotyp får
+  mörk baksida, vit bg + mörk text ('mixed') får ingen baksida.
   Nästan vita logotyper på vit etikett får automatiskt mörk baksida.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
 * **Inställningar**: egen underflik för att skapa profiler **endast i

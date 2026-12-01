@@ -5,10 +5,28 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.23 — Sammanslagen & uppdaterad
+  Specifikation v7.24 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-01
   Status: AKTIV UTVECKLING
 <!--
+  v7.24 — ÄNDRINGAR (2026-12-01, v1.15.7 — skugga-klassificering: svart logotyp-text 100 % svart)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshot: verifikat med mörkblått band i toppen
+    av varje lapp): "varför vill ej loggan funka? storleken är bra men
+    färgen på fonten ska vara 100% svart".
+  · DIAGNOS (bevisat): bandet = appens MÖRKA BAKSIDA (v1.15.2/4) som
+    felaktigt valdes — estimate_luminance komposit mot vitt gör tunn
+    svart text på transparent bg (täckning < ~7 %) till luminans ≥ 0.93
+    → "vit logotyp" → mörk baksida → svart text osynlig på mörkblått.
+  · FIX: estimate_logo_shade(img) i logotyp.py — klassificering på
+    ENBART opaka pixlar (nedskalad 200 px): 'light' (ljusa ≥ 92 % AND
+    mörka ≤ 2 %) → mörk baksida ALLTID; 'dark' (mörka ≥ 55 %) → vit
+    baksida endast vid kryssruta; 'mixed' → ingen baksida. draw_single_
+    label byter beslut till skuggan. Spara logotyper (svart text) =
+    'dark' → 100 % svart på vit etikett.
+  · Tester: 6 nya (SkuggaTests + ende-till-ände: ingen mörkblå fill i
+    PDF med tunn svart logotyp) — 266 totalt.
+-->
   v7.23 — ÄNDRINGAR (2026-12-01, v1.15.6 — riktiga SVG:er bevisade + transparent-vakt)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshot: Illustrator med Tadega_AB.svg öppen +

@@ -6,6 +6,23 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.7 — FIX: "mörka bandet" bakom logotypen borta — svart logotyp-text 100 % svart
+
+* **Användar-rapport:** "storleken är bra men färgen på fonten ska vara
+  100 % svart" — det mörkblå bandet ovanpå varje lapp var appens
+  **mörka baksida** som felaktigt ritades bakom din logotyp.
+* **Rotorsak (bevisat):** kontrast-klassificeraren mätte medelluminans
+  mot vitt — en logotyp med tunn svart text på transparent yta (täckning
+  < ~7 %) felklassades som "vit logotyp" → mörkt band → svart text
+  osynlig på mörkblått.
+* **Fixen:** ny `estimate_logo_shade` — klassificering på **endast
+  opaka pixlar**: svart-text-logotyper = "dark" → inget mörkt band,
+  **svart text direkt på vit etikett (100 % svart ✓)**; äkta vita
+  ordmärkeslogotyper = "light" → mörk baksida som vanligt; vit
+  bakgrund + mörk text = "mixed" → ingen baksida (självkontrast).
+* Tester: 6 nya (skugga-klassificering + ende-till-ände "INGET mörkt
+  band") — **266 st totalt**
+
 ### v1.15.6 — Logotyp-slutsats: riktiga Illustrator-SVG:er fungerar (bevisat) + transparent-vakt
 
 * **Riktiga vektor-SVG:er fungerar — bevisat med pixelanalys**:
