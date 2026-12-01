@@ -5,10 +5,25 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.24 — Sammanslagen & uppdaterad
+  Specifikation v7.25 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-01
   Status: AKTIV UTVECKLING
 <!--
+  v7.25 — ÄNDRINGAR (2026-12-01, v1.15.8 — mushjul endast vid aktiv markering)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "alla textfält ska ej reragera på musscroll om
+    dom inte är aktivt markerad".
+  · ÄNDRAD REGEL (ångrar v1.8.0-bekvämligheten WheelFocus):
+    ParmComboBox/ParmSpinBox → StrongFocus + wheelEvent-vakt
+    (hasFocus → super().wheelEvent, annars event.ignore() → omgivande
+    scroll-område rullar). Gäller 5 spinboxar + 4 rullgardiner.
+  · VAKTER: test_qt_statik (WheelFocus förbjuden, StrongFocus ×2,
+    hasFocus-vakt) — 266 totalt. AGENTS.md §11: hjul-regeln.
+  · PROCESSNOT (vaktlära): först splice raderade 14 tester efter
+    blocket → git checkout HEAD + exakt per-metod-splice. Räknade
+    tester (266) före/efter — alltid jämför Ran-antal efter test-
+    fil-ändringar.
+-->
   v7.24 — ÄNDRINGAR (2026-12-01, v1.15.7 — skugga-klassificering: svart logotyp-text 100 % svart)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshot: verifikat med mörkblått band i toppen

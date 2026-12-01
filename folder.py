@@ -107,30 +107,38 @@ GITHUB_ISSUES = GITHUB_PROJECT + "/issues"
 APP_ROOT = Path(__file__).resolve().parent
 DESKTOP_SHORTCUT_NAME = "Pärmetikett Generator.lnk"
 
-# ── Mus-hjul på omarkerade rullgardinsmenyer (användarönskemål) ──
-# Qt6 vägrar wheelevents på widgets utan fokus ("omarkerade") — dessa
-# subklasser sätter WheelFocus-policy så mushjulet verkar på rullgardiner
-# och spinboxar direkt när musen hovrar (utan att klicka först).
-try:
-    _QtWheelFocus = Qt.WheelFocus
-except AttributeError:          # äldre Qt-säkerhet
-    _QtWheelFocus = Qt.StrongFocus
-
-
+# ── Mushjul ändrar ENDAST aktivt markerade fält (v1.15.8) ──
+# Användarönskemål: textfält/rullgardiner ska EJ reagera på musscroll
+# om de inte är aktivt markerade (klickade i). Regeln: StrongFocus +
+# wheelEvent-vakt — utan fokus ignoreras hjulet (event.ignore()) så
+# omgivande scroll-område rullar i stället; MED fokus ändras värdet
+# som vanligt. (Ångrar bekvämligheten från v1.8.0 med medveten vilja.)
 class ParmComboBox(QComboBox):
-    """QComboBox som lyssnar på mushjul även utan fokus."""
+    """Rullgardin: mushjul ändrar värdet ENDAST vid aktiv markering."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFocusPolicy(_QtWheelFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 (Qt-API)
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
 
 
 class ParmSpinBox(QSpinBox):
-    """QSpinBox som lyser på mushjul även utan fokus."""
+    """Spinbox: mushjul ändrar värdet ENDAST vid aktiv markering."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFocusPolicy(_QtWheelFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 (Qt-API)
+        if self.hasFocus():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
 
 
 # ── GUI-språk sv/en (#7) ─────────────────────────────────

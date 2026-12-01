@@ -6,6 +6,20 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.8 — Mushjul ändrar ENDAST aktivt markerade fält
+
+* **Användarönskemål:** "alla textfält ska ej reagera på musscroll om
+  dom inte är aktivt markerad" — ångrar medvetet bekvämligheten från
+  v1.8.0 (hjul på omarkerade fält). Nu gäller:
+  - **Utan markering:** hjulet ändrar INGET värde — år, lappar/månad,
+    logga-från-topp, logg-retention och alla rullgardiner blir inte
+    påverkade; omgivande område rullar i stället (`event.ignore()`).
+  - **Med markering (klick i fältet):** hjulet fungerar som vanligt.
+* Gäller alla fält: `ParmSpinBox` ×5 (år, lappar, logo-top, antal,
+  retention) + `ParmComboBox` ×4 (period, språk, dag, nivå).
+* Tester: uppdaterade vakter + regeln förbjuder WheelFocus —
+  **266 st totalt**
+
 ### v1.15.7 — FIX: "mörka bandet" bakom logotypen borta — svart logotyp-text 100 % svart
 
 * **Användar-rapport:** "storleken är bra men färgen på fonten ska vara

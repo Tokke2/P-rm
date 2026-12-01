@@ -201,6 +201,10 @@ appens teknik (se §12).
   mörk baksida, vit bg + mörk text ('mixed') får ingen baksida.
   Nästan vita logotyper på vit etikett får automatiskt mörk baksida.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
+* **Mushjul (v1.15.8)**: textfält/rullgardiner ska EJ reagera på
+  musscroll om de inte är aktivt markerade — `ParmComboBox`/`ParmSpinBox`
+  (StrongFocus + `hasFocus`-vakt) gäller ALLA fält; utan fokus rullar
+  omgivande område i stället (`event.ignore()`).
 * **Inställningar**: egen underflik för att skapa profiler **endast i
   appar som använder profiler** (Pärmetikett Generator har profilhantering
   i `Script/label.py` → subflik aktuell här); ruttvalet/"valet av ruta"

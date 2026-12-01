@@ -296,18 +296,20 @@ class V1_8FunktionerTests(unittest.TestCase):
     (#7), settings-diagnos (#9), mushjul på omarkerade rullgardiner,
     start utan terminal (vbs + skrivbordsgenväg)."""
 
-    def test_wheel_focus_on_unfocused_widgets(self) -> None:
-        # Mushjul ska verka på omarkerade rullgardiner (Qt6 gate) —
-        # alla combo/spin använder Parm-subklasser med WheelFocus.
+    def test_wheel_only_on_focused_widgets(self) -> None:
+        # v1.15.8 (användarönskemål): mushjul ändrar ENDAST aktivt
+        # markerade fält — Parm-subklasserna vaktar hasFocus + ignore.
         self.assertIn("class ParmComboBox(QComboBox)", QT_SOURCE)
         self.assertIn("class ParmSpinBox(QSpinBox)", QT_SOURCE)
-        self.assertIn("setFocusPolicy(_QtWheelFocus)", QT_SOURCE)
+        self.assertNotIn("Qt.WheelFocus", QT_SOURCE)
+        self.assertEqual(
+            QT_SOURCE.count("Qt.FocusPolicy.StrongFocus"), 2,
+            "båda Parm-klasserna ska använda StrongFocus",
+        )
         self.assertEqual(
             QT_SOURCE.count("QComboBox("), 0,
             "ingen rå QComboBox-användning (använd ParmComboBox)",
         )
-        self.assertEqual(QT_SOURCE.count("QSpinBox("), 0)
-
     def test_tray_icon(self) -> None:
         self.assertIn("QSystemTrayIcon", QT_SOURCE)
         self.assertIn("isSystemTrayAvailable()", QT_SOURCE)
@@ -440,6 +442,7 @@ class DesignTests(unittest.TestCase):
         # Design-uppdateringen fick inte tappa mushjuls-funktionen.
         self.assertIn("class ParmComboBox(QComboBox)", QT_SOURCE)
         self.assertIn("class ParmSpinBox(QSpinBox)", QT_SOURCE)
+        self.assertIn("if self.hasFocus():", QT_SOURCE)
 
 
 if __name__ == "__main__":
