@@ -189,7 +189,11 @@ appens teknik (se §12).
   PDF-ritningen via `set_logo_error_sink`) — **aldrig tysta fel**.
   Diagnos (v1.15.5): webbläsar-sparade HTML-filer med bild-/svg-namn
   avvisas med tydlig orsak ("WEBBSIDA sparad från webbläsaren … spara
-  om med 'Spara bild som'") i dialog + LOGO_LOAD-logg.
+  om med 'Spara bild som'") i dialog + LOGO_LOAD-logg. v1.15.6: även
+  SVG:ar som renderar HELT transparent (inget innehåll) avvisas med
+  export-tips (PNG/PDF/Create Outlines); vita logotyper laddas (mörk
+  baksida sköter synligheten). MuPDF hanterar text/CSS/viewBox/defs
+  i SVG (bevisat med pixelanalys).
   Nästan vita logotyper på vit etikett får automatiskt mörk baksida.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
 * **Inställningar**: egen underflik för att skapa profiler **endast i

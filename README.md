@@ -6,6 +6,20 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.6 — Logotyp-slutsats: riktiga Illustrator-SVG:er fungerar (bevisat) + transparent-vakt
+
+* **Riktiga vektor-SVG:er fungerar — bevisat med pixelanalys**:
+  Illustrator-stil-SVG (svart text, transparent bakgrund) genom appens
+  laddare + verifikat-ritning → logotypen SYNLIG (23 577 mörka pixlar i
+  topp-zonen) + de 4 centrerade raderna SYNLIGA (12 476). MuPDF
+  hanterar `<text>`, CSS-klasser, viewBox utan width/height,
+  stroke-utan-fill och use/defs.
+* **Ny vakt**: en SVG som renderar **helt transparent** (inget innehåll
+  — exotiska funktioner) avvisas nu med export-tips (PNG/PDF/Type >
+  Create Outlines) i stället för att tyst bli en osynlig "logo".
+* Vita logotyper laddas fortfarande (mörk baksida sköter synligheten).
+* Tester: 3 nya — **261 st totalt**
+
 ### v1.15.5 — Logotyp-diagnos: webbläsar-sparade HTML-filer får TYDLIG orsak
 
 * **Varför vissa logotyper "inte funkar"**: filer sparade fel från

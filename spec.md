@@ -5,10 +5,29 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.22 — Sammanslagen & uppdaterad
-  Senast uppdaterad: 2026-11-30
+  Specifikation v7.23 — Sammanslagen & uppdaterad
+  Senast uppdaterad: 2026-12-01
   Status: AKTIV UTVECKLING
 <!--
+  v7.23 — ÄNDRINGAR (2026-12-01, v1.15.6 — riktiga SVG:er bevisade + transparent-vakt)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshot: Illustrator med Tadega_AB.svg öppen +
+    Utforskare: samtliga filer typ "SVG-fil" 7–12.8 kB): "dessa
+    logotyper används — kolla varför dom inte funkar".
+  · KORREKTUR: v1.15.5:s HTML-diagnos baserades på feltolkning av
+    lågupplöst screenshot — filerna är RIKTIGA SVG:er. Diagnosen
+    behålls (den triggas bara på verklig HTML).
+  · EXPERIMENT (bevis): MuPDF renderar <text>, CSS-klasser, viewBox
+    utan w/h, stroke-utan-fill och use/defs OK (pixelandel mätt).
+  · ÄNDE-TILL-ÄNDE: tadega-lik SVG → appens laddare (590×78) →
+    verifikat-ritning → PDF-pixelanalys: logotyp-zon 23 577 mörka px,
+    text-zon 12 476 → BÅDA synliga i v1.15.4/5-kod. Användarens tomma
+    PDF:er skapades med äldre versioner (1.15.0–1.15.3).
+  · VAKT (v1.15.6): SVG som renderar HELT transparent (alpha max = 0)
+    avvisas med Illustratör-tips (PNG/PDF/Create Outlines) — aldrig
+    tyst osynlig logo; VITA logotyper laddas fortfarande (inverse).
+  · Tester: 3 nya (test_logotyp_diagnos.py) — 261 totalt.
+-->
   v7.22 — ÄNDRINGAR (2026-11-30, v1.15.5 — logotyp-diagnos)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshot av Logotyp-mappen): flera filer med

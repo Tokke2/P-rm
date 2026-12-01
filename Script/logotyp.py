@@ -631,6 +631,27 @@ def load_and_resize_logo(
 
         if img is None or img.width == 0 or img.height == 0:
             return None
+
+        # v1.15.6: helt TRANSPARENT rendering = ingen synlig logotyp
+        # (exotiska SVG-funktioner som renderas tomma) — avvisa med
+        # tydlig orsak (HÅRD: fel aldrig tysta/famliga). OBS: en VIT
+        # logotyp (opak/innehåll) är OK — den får mörk baksida i PDF:en.
+        if img.mode == "RGBA":
+            _alpha_min, alpha_max = img.getchannel("A").getextrema()
+            if alpha_max == 0:
+                print(
+                    f"[Logo] ✗ {path.name}: renderade helt transparent "
+                    "(inget innehåll)"
+                )
+                _last_logo_error = (
+                    "SVG:n renderade helt tomt (transparent) — rendering-"
+                    "motorn hanterar ej alla dess funktioner. Exportera i "
+                    "stället som PNG (Illustrator: File > Export > PNG) "
+                    "eller som PDF — eller konvertera text till konturer "
+                    "(Type > Create Outlines) och spara om som SVG."
+                )
+                return None
+
         print(
             f"[Logo] ✓ {path.name}: {img.width}×{img.height} px "
             f"({ext or 'okänt format'})"

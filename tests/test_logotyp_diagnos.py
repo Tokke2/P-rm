@@ -77,6 +77,47 @@ class DiagnosTests(unittest.TestCase):
         self.assertIsNotNone(img)
         self.assertEqual(LogoModule.last_logo_error(), "")
 
+    def test_fully_transparent_render_rejected(self) -> None:
+        """v1.15.6: SVG som renderar HELT transparent (inget innehåll)
+        avvisas med Illustratör-vänlig orsak — inte tyst accepterad."""
+        path = self._file(
+            "tom_render.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" '
+            'height="40"><rect width="100" height="40" fill="none" '
+            'stroke="none"/></svg>',
+        )
+        self.assertIsNone(
+            LogoModule.load_and_resize_logo(str(path))
+        )
+        reason = LogoModule.last_logo_error()
+        self.assertIn("helt tomt (transparent)", reason)
+        self.assertIn("PNG", reason)  # export-tips för Illustratör
+
+    def test_white_logo_still_loads_for_inverse_backing(self) -> None:
+        """Vit logotyp (opak) LADDAS — får mörk baksida i PDF:en."""
+        path = self._file(
+            "vit.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100" '
+            'height="40"><rect width="100" height="40" fill="#FFFFFF"/>'
+            "</svg>",
+        )
+        self.assertIsNotNone(
+            LogoModule.load_and_resize_logo(str(path))
+        )
+
+    def test_illustrator_style_text_svg_loads(self) -> None:
+        """Illustrator-stil: svart <text>, transparent bakgrund, bold."""
+        path = self._file(
+            "tadega.svg",
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" '
+            'height="60"><text x="5" y="45" font-family="Arial" '
+            'font-size="40" font-weight="bold" fill="#000">TADEGA AB'
+            "</text></svg>",
+        )
+        img = LogoModule.load_and_resize_logo(str(path))
+        self.assertIsNotNone(img)
+        self.assertEqual(LogoModule.last_logo_error(), "")
+
     def test_gui_shows_reason(self) -> None:
         """GUI-dialogen + loggen innehåller ORSAK (aldrig fagligt)."""
         src = (ROOT / "folder.py").read_text(encoding="utf-8")
