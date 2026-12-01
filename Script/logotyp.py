@@ -538,6 +538,50 @@ def select_logo_file(parent: Any = None) -> Tuple[Optional[str], Optional[str]]:
 # LADDA OCH SKALA LOGOTYP
 # ──────────────────────────────────────────────────────────
 
+# Senaste inläsningsfelet (läsbar för GUI:t via last_logo_error())
+_last_logo_error = ""
+
+
+def last_logo_error() -> str:
+    """Orsak till senaste misslyckade logotypinläsning ("" = ingen)."""
+    return _last_logo_error
+
+
+def diagnose_logo_file(filepath: str) -> str:
+    """Returnerar en TYDLIG orsak varför filen ej kan vara en logotyp,
+    eller "" om filen ser läsbar ut (v1.15.5).
+
+    Fångar framför allt filer sparade från webbläsaren: filnamnet säger
+    .svg/.png men innehållet är HTML (typkolumnen visar 'Microsoft Edge
+    HTML Document') — de kan ALDRIG renderas som logotyp.
+    """
+    path = Path(filepath)
+    try:
+        data = path.read_bytes()[:1024]
+    except OSError as exc:
+        return f"Filen kan inte läsas: {exc}"
+    if not data:
+        return "Filen är tom (0 byte) — hämta originalfilen igen."
+    head = data.decode("latin-1", errors="replace").lower()
+    ext = path.suffix.lower()
+    if any(tag in head for tag in (
+        "<!doctype html", "<html", "<head>", "<body", "<meta ",
+    )):
+        sorts = "SVG" if ext in SVG_FORMATS else "bild"
+        return (
+            f"Filen är en WEBBSIDA sparad från webbläsaren (HTML), inte "
+            f"en riktig {sorts}. Öppna originalsidan igen och använd "
+            f"'Spara bild som' (högerklicka på bilden), eller be om "
+            f"originalfilen i SVG/PNG/PDF."
+        )
+    if ext in SVG_FORMATS and "<svg" not in head:
+        return (
+            "SVG-filen innehåller inget <svg>-block — troligen HTML/"
+            "text sparad med .svg-namn. Hämta en riktig SVG."
+        )
+    return ""
+
+
 def load_and_resize_logo(
     filepath: str,
     max_width_mm: float = LOGO_MAX_WIDTH_MM,
@@ -552,11 +596,21 @@ def load_and_resize_logo(
         print(f"[Logo] Filen finns inte: {filepath}")
         return None
 
+    global _last_logo_error
     path = Path(filepath)
     ext = path.suffix.lower()
     oversampled_px = max(1, int(max_width_mm * (dpi / 25.4) * SVG_EXPORT_DPI_FACTOR))
     final_px = max(1, int(max_width_mm * (dpi / 25.4)))
     temp_file: Optional[str] = None
+
+    # v1.15.5: diagnos FÖRST — tydlig orsak istället för bara "kunde
+    # inte läsas" (HÅRD: fel aldrig tysta/famliga).
+    _last_logo_error = ""
+    reason = diagnose_logo_file(filepath)
+    if reason:
+        print(f"[Logo] ✗ {path.name}: {reason}")
+        _last_logo_error = reason
+        return None
 
     try:
         if ext in VECTOR_FORMATS:
@@ -586,6 +640,7 @@ def load_and_resize_logo(
     except Exception as exc:
         print(f"[Logo] ✗ Fel vid inläsning av {path.name}: {exc}")
         traceback.print_exc()
+        _last_logo_error = f"Renderingsfel: {exc}"
         return None
     finally:
         _remove(temp_file)

@@ -187,6 +187,9 @@ appens teknik (se §12).
   ett krav** (valfria fallbacks: cairosvg → Inkscape). Logotypfel syns
   på Loggar-fliken (`LOGO_LOAD`/`LOGO_DRAW` — v1.15.2: även fel under
   PDF-ritningen via `set_logo_error_sink`) — **aldrig tysta fel**.
+  Diagnos (v1.15.5): webbläsar-sparade HTML-filer med bild-/svg-namn
+  avvisas med tydlig orsak ("WEBBSIDA sparad från webbläsaren … spara
+  om med 'Spara bild som'") i dialog + LOGO_LOAD-logg.
   Nästan vita logotyper på vit etikett får automatiskt mörk baksida.
 * **Prestanda**: bättre minneshantering, snabbare, energisnålare.
 * **Inställningar**: egen underflik för att skapa profiler **endast i

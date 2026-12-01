@@ -1617,14 +1617,18 @@ class MainWindow(QMainWindow):
             return
         prepared = LabelModule.load_and_resize_logo(filepath)
         if not prepared:
+            orsak = LogoModule.last_logo_error() or (
+                "Kontrollera filen och att ett konverteringsverktyg "
+                "finns installerat (se Hjälp-fliken)."
+            )
             LoggModule.logg.log_error(
-                "LOGO_LOAD", f"Kunde inte läsa {Path(filepath).name}"
+                "LOGO_LOAD",
+                f"Kunde inte läsa {Path(filepath).name}: {orsak}",
             )
             QMessageBox.critical(
                 self, "Logotypen kunde inte läsas",
                 f"Kunde inte läsa {Path(filepath).name}.\n\n"
-                "Kontrollera filen och att ett konverteringsverktyg "
-                "finns installerat (se Hjälp-fliken).",
+                f"ORSAK: {orsak}",
             )
             return
         self.logo_path = filepath
@@ -1646,7 +1650,11 @@ class MainWindow(QMainWindow):
             return
         prepared = LabelModule.load_and_resize_logo(str(APP_LOGOTYP_SVG))
         if not prepared:
-            LoggModule.logg.log_error("LOGO_LOAD", "Appens logotyp kunde inte läsas")
+            LoggModule.logg.log_error(
+                "LOGO_LOAD",
+                "Appens logotyp kunde inte läsas: "
+                + (LogoModule.last_logo_error() or "okänd orsak"),
+            )
             QMessageBox.critical(
                 self, "Logotypen kunde inte läsas",
                 "Appens logotyp kunde inte läsas — se Loggar-fliken.",

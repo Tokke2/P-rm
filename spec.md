@@ -5,10 +5,26 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.21 — Sammanslagen & uppdaterad
+  Specifikation v7.22 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-11-30
   Status: AKTIV UTVECKLING
 <!--
+  v7.22 — ÄNDRINGAR (2026-11-30, v1.15.5 — logotyp-diagnos)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshot av Logotyp-mappen): flera filer med
+    typ "Microsoft Edge HTML Document" — "dessa logotyper används,
+    kolla varför dom inte funkar".
+  · ROTORSAK: filer sparade FEL från webbläsaren har .svg/.png-namn
+    men innehåller HTML — de kan ALDRIG renderas som logotyp; gamla
+    svaret var bara "Kunde inte läsas" (fagligt).
+  · FIX: diagnose_logo_file() (HTML-taggar i första 1 KB; SVG utan
+    <svg>; 0 byte) → load_and_resize_logo avvisar FÖRE render med
+    tydlig orsak; last_logo_error() → choose_logo/use_app_logo visar
+    "ORSAK: …" i dialogen + LOGO_LOAD-loggen (HÅRD: fel aldrig tysta).
+  · BEVISAT: HTML-som-SVG/HTML-som-PNG/tom avvisas med orsak; riktig
+    SVG laddas oförändrad (regressionstest).
+  · Tester: 6 nya (test_logotyp_diagnos.py) — 258 totalt.
+-->
   v7.21 — ÄNDRINGAR (2026-11-30, v1.15.4 — verifikat 4 rader + logotyp alltid synlig)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshots): "VERIFIKAT DEC 1 — ny rad på varje

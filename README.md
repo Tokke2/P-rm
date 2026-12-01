@@ -6,6 +6,20 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.15.5 — Logotyp-diagnos: webbläsar-sparade HTML-filer får TYDLIG orsak
+
+* **Varför vissa logotyper "inte funkar"**: filer sparade fel från
+  webbläsaren har bild-/svg-namn men innehåller **HTML** (Explorer
+  visar typen "Microsoft Edge HTML Document") — de kan aldrig
+  renderas som logotyp. Appen avvisar dem nu med tydlig orsak:
+  *"Filen är en WEBBSIDA sparad från webbläsaren (HTML), inte en
+  riktig SVG/bild. Öppna originalsidan igen och använd 'Spara bild
+  som'…"* — i dialogen OCH i LOGO_LOAD-loggen (HÅRD: fel aldrig
+  tysta/famliga).
+* Tomma filer (0 byte) och SVG:ar utan `<svg>`-block diagnostiseras
+  likaså; riktiga SVG/PNG/PDF laddas exakt som förut (regressionstest).
+* Tester: 6 nya — **258 st totalt**
+
 ### v1.15.4 — Verifikat 4 centrerade rader + logotypen ALLTID synlig
 
 * **Verifikatet nu som önskat: varje del på egen rad, centrerad** —
