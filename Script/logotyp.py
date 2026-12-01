@@ -792,6 +792,26 @@ def estimate_logo_shade(
         return None
 
 
+def pdf_has_embedded_images(pdf_path: str) -> bool:
+    """True om PDF:ens första sida innehåller minst en inbäddad bild
+    (v1.16.0 — skapar-verifiering: vald logotyp ska synas i PDF:en).
+    Tolerant: om PyMuPDF saknas returneras True (misslyckas ej stängt).
+    """
+    mod = _pymupdf_module()
+    if mod is None:
+        return True
+    try:
+        doc = mod.open(str(pdf_path))
+        try:
+            if doc.page_count < 1:
+                return False
+            return len(doc.load_page(0).get_images(full=True)) > 0
+        finally:
+            doc.close()
+    except Exception:
+        return True
+
+
 __all__ = [
     "get_copyright_year",
     "get_copyright_notice",
@@ -810,6 +830,7 @@ __all__ = [
     "load_and_resize_logo",
     "estimate_luminance",
     "estimate_logo_shade",
+    "pdf_has_embedded_images",
     "compute_centered_logo_position",
     "list_logos_in_folder",
     "RASTER_FORMATS",

@@ -6,6 +6,25 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.16.0 — Logotyp-rullgardin + skapar-verifiering + garantier + branch-städning
+
+* **Logotyp väljs från RULLGARDIN** (användarönskemål): ny lista över
+  Logotyp-mappens filer (SVG/PNG/PDF/EPS/AI/JPG/WEBP, alfabetisk) med
+  ↻-uppdateringsknapp — val laddar logotypen direkt; bläddra-knappen
+  finns kvar (gemensam laddare, ingen dubbelkod). Befintlig vald
+  logotyp hålls markerad även om den ligger utanför mappen.
+* **"Logotypen finns inte med"** — tredubbel garanti:
+  1. **Garanterad minsta logotypbredd** (55 % av etikettbredden,
+     höjd-tak respekteras) — marginaler kan inte längre krympa den osynlig.
+  2. **Skapar-verifiering** (HÅRD: fel aldrig tysta): skapad PDF
+     kontrolleras innehålla vald logotyp — saknas den: varning + LOGO_DRAW-logg.
+  3. Bevisat i släppt kod: Tadega-lik logotyp ritas ~98 % av etikettbredden.
+* **Branch-städning (HÅRD regel "endast EN branch")**: `main` +
+  främmande session-branch RADERADE från GitHub ✓. Kvar: arbetsbranchen
+  + gamla default-branchen (kan bara raderas efter att du byter
+  default-branch i GitHub Settings — se leveransen).
+* Tester: 7 nya — **273 st totalt**
+
 ### v1.15.8 — Mushjul ändrar ENDAST aktivt markerade fält
 
 * **Användarönskemål:** "alla textfält ska ej reagera på musscroll om

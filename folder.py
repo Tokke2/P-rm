@@ -29,7 +29,7 @@ import sys
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from Script import skarm as SkarmModule
 
@@ -222,6 +222,7 @@ _I18N: dict = {
     "Avsluta": "Quit",
     "🔽 Starta minimerad i systemfältet (tray)":
         "🔽 Start minimized to system tray",
+    "Logotyp": "Logo",
     "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
     "🖨 Skriv ut igen": "🖨 Print again",
     "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
@@ -660,6 +661,7 @@ class MainWindow(QMainWindow):
         # antal_spin (Inställningar-fliken) finns. Tidigare stod anropet
         # i slutet av _build_generator_tab → AttributeError vid start.
         self.update_label_fields(False)
+        self._refresh_logo_combo()
 
         # Statusrad
         status = QLabel(
@@ -1020,6 +1022,21 @@ class MainWindow(QMainWindow):
         hint = QLabel("PDF, SVG, EPS, AI, PNG, JPG …")
         hint.setObjectName("muted")
         logo_v.addWidget(hint)
+        # v1.16.0: logotyp väljs från RULLGARDIN över Logotyp-mappen
+        # (användarönskemål) — fylls automatiskt, val laddar direkt.
+        combo_row = QHBoxLayout()
+        self.logo_combo = ParmComboBox()
+        self.logo_combo.setToolTip("Välj logotyp ur Logotyp-mappen")
+        self.logo_combo.currentIndexChanged.connect(
+            self._on_logo_combo_selected
+        )
+        combo_row.addWidget(self.logo_combo, 1)
+        logo_refresh = QPushButton("↻")
+        logo_refresh.setFixedWidth(36)
+        logo_refresh.setToolTip("Uppdatera listan från Logotyp-mappen")
+        logo_refresh.clicked.connect(self._refresh_logo_combo)
+        combo_row.addWidget(logo_refresh)
+        logo_v.addLayout(combo_row)
         choose = QPushButton("📁 Välj logotyp (PDF/SVG/EPS…)")
         choose.clicked.connect(self.choose_logo)
         logo_v.addWidget(choose)
@@ -1616,13 +1633,9 @@ class MainWindow(QMainWindow):
             self.logo_label.setText("Ingen logotyp vald")
             self.logo_label.setStyleSheet("color: #7A8797;")
 
-    def choose_logo(self) -> None:
-        start = str(DEFAULT_LOGO_FOLDER)
-        filepath, _filter = QFileDialog.getOpenFileName(
-            self, "Välj logotyp", start, LOGO_FILE_FILTER
-        )
-        if not filepath:
-            return
+    def _load_logo_from_path(self, filepath: str) -> bool:
+        """Läser in vald logotypfil (v1.16.0: gemensam för rullgardin +
+        bläddra). Returnerar True vid lyckad inläsning."""
         prepared = LabelModule.load_and_resize_logo(filepath)
         if not prepared:
             orsak = LogoModule.last_logo_error() or (
@@ -1638,7 +1651,7 @@ class MainWindow(QMainWindow):
                 f"Kunde inte läsa {Path(filepath).name}.\n\n"
                 f"ORSAK: {orsak}",
             )
-            return
+            return False
         self.logo_path = filepath
         self.prepared_logo = prepared
         self.logo_kind = (
@@ -1647,6 +1660,61 @@ class MainWindow(QMainWindow):
         )
         LoggModule.logg.resolve_error("LOGO_LOAD")
         LoggModule.logg.log_app(f"Logotyp vald: {Path(filepath).name}", kategori="LOGO")
+        return True
+
+    LOGO_COMBO_EXTENSIONS = (
+        ".svg", ".png", ".pdf", ".eps", ".ai", ".jpg", ".jpeg", ".webp",
+    )
+
+    def _refresh_logo_combo(self) -> None:
+        """Fyller logotyp-rullgardinen med filerna i Logotyp-mappen
+        (alfabetisk). Vald logotyp hålls markerad även om den ligger
+        utanför mappen."""
+        self.logo_combo.blockSignals(True)
+        self.logo_combo.clear()
+        self.logo_combo.addItem("— välj logotyp —", "")
+        entries: List[Tuple[str, str]] = []
+        try:
+            DEFAULT_LOGO_FOLDER.mkdir(parents=True, exist_ok=True)
+            for fil in sorted(DEFAULT_LOGO_FOLDER.iterdir()):
+                if fil.is_file() and fil.suffix.lower() in (
+                    self.LOGO_COMBO_EXTENSIONS
+                ):
+                    entries.append((fil.name.lower(), str(fil)))
+        except OSError:
+            pass
+        if self.logo_path and not any(
+            path == self.logo_path for _n, path in entries
+        ):
+            entries.append(("★ vald logotyp", self.logo_path))
+        for _sortnamn, path in sorted(entries):
+            self.logo_combo.addItem(Path(path).name, path)
+        if self.logo_path:
+            index = self.logo_combo.findData(self.logo_path)
+            if index >= 0:
+                self.logo_combo.setCurrentIndex(index)
+        self.logo_combo.blockSignals(False)
+
+    def _on_logo_combo_selected(self, index: int) -> None:
+        """Val i rullgardinen → laddar logotypen direkt."""
+        path = self.logo_combo.itemData(index)
+        if not path or path == self.logo_path:
+            return
+        if self._load_logo_from_path(path):
+            self._refresh_logo_label()
+            self.save_settings()
+
+    def choose_logo(self) -> None:
+        start = str(DEFAULT_LOGO_FOLDER)
+        filepath, _filter = QFileDialog.getOpenFileName(
+            self, "Välj logotyp", start, LOGO_FILE_FILTER
+        )
+        if not filepath:
+            return
+        if self._load_logo_from_path(filepath):
+            self._refresh_logo_label()
+            self._refresh_logo_combo()
+            self.save_settings()
         self._refresh_logo_label()
         self.save_settings()
 
@@ -2063,6 +2131,24 @@ class MainWindow(QMainWindow):
                     f"Verifikat kunde inte skapas:\n{exc}\n\nSe Loggar-fliken."
                 )
             return None
+        # v1.16.0: skapar-verifiering — vald logotyp MÅSTE synas i
+        # PDF:en (HÅRD: fel aldrig tysta). Saknas den varnas användaren.
+        if self.prepared_logo is not None and not LogoModule.pdf_has_embedded_images(
+            out_path
+        ):
+            LoggModule.logg.log_error(
+                "LOGO_DRAW",
+                f"Logotyp saknas i skapad {out_path.name} trots vald "
+                "logotyp — se Loggar/Hjälp.",
+            )
+            if show_message:
+                QMessageBox.warning(
+                    self, "Logotyp saknas i PDF",
+                    f"Vald logotyp kunde inte ritas in i {out_path.name}.\n\n"
+                    "PDF:en skapades, men UTAN logotyp. Testa välja "
+                    "logotypen på nytt eller använd PNG/PDF — se "
+                    "Loggar-fliken (LOGO_DRAW).",
+                )
         LoggModule.logg.resolve_error("VERIFIKAT_CREATE")
         LoggModule.logg.log_app(
             f"Verifikat skapad: {out_path.name} ({len(texts)} lappar)"

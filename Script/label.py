@@ -48,6 +48,7 @@ LOGO_MAX_WIDTH_MM = 40 * mm
 LOGO_MAX_HEIGHT_RATIO = 0.50
 LOGO_MIN_HEIGHT_RATIO = 0.10
 MIN_LOGO_HEIGHT_PT = 3 * mm
+LOGO_MIN_WIDTH_RATIO = 0.55     # v1.16.0: garanterad minsta logotypbredd
 LABEL_LINE_SPACING_FACTOR = 1.12
 LABEL_MIN_FONT_SIZE = 4.0
 LABEL_MAX_FONT_SIZE = 32.0
@@ -411,6 +412,16 @@ def _calculate_optimal_logo_size(
     if logo_height > max_logo_height:
         logo_height = max_logo_height
         logo_width = logo_height / aspect
+
+    # v1.16.0: garanterad minsta logotypbredd (synlighet) — 55 % av
+    # etikettbredden, så länge höjd-taket tillåter (höga logotyper
+    # krymper fortfarande av höjd-taket).
+    min_width = label_width * LOGO_MIN_WIDTH_RATIO
+    if logo_width < min_width and max_logo_height > 0:
+        candidate_height = min_width * aspect
+        if candidate_height <= max_logo_height:
+            logo_width = min_width
+            logo_height = candidate_height
 
     if logo_height < MIN_LOGO_HEIGHT_PT or logo_width < MIN_LOGO_HEIGHT_PT:
         return 0.0, 0.0

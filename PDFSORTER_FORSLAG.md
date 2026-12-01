@@ -7,9 +7,9 @@ chattmeddelande läggs en ny batch med **10 helt nya förslag** — aldrig
 > **Städad 2026-11-25:** de gamla v1.0.0-raderna är borttagna. Filen började
 > om ren (filen fanns inte i detta repo tidigare).
 
-**Räknare:** batch #3 visad 2026-11-30 (10 meddelanden efter batch #2) —
-nästa batch (10 helt nya förslag, ej återbrukade) visas efter 10
-chattmeddelanden därefter. Båda listtyperna (10-batchen och
+**Räknare:** batch #4 visad 2026-12-01 (≥10 nya chattmeddelanden sedan
+batch #3) — nästa batch (10 helt nya förslag, ej återbrukade) visas
+efter 10 chattmeddelanden därefter. Båda listtyperna (10-batchen och
 25-förslagslistan) ska alltid även **skrivas i chatten** (AGENTS.md §6).
 
 ---
@@ -95,9 +95,16 @@ Batch #2 — helt nya förslag, inget återbrukat från 25-listan eller batch #1
 
 ---
 
-## Aktiv batch — #3 (2026-11-30) · 10 nya förslag
+## Arkiverad batch — #3 (2026-11-30) · 10 nya förslag
 
-Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2:
+**Status 2026-12-01:** #5 (utskriftshistorik + "Skriv ut igen") byggd i
+v1.14.1. Övriga (statistik-diagram, etikettpositionsval, schemalagd
+månadsgenerering, dubblettvarning, skrivarspecifika inställningar,
+auto-sortering, sök & ersätt, snabbkommandon, månadsrapport-PDF) står
+kvar som tillgängliga — men arkiverade, återbrukas **aldrig** i nya listor.
+
+Qt-era (v1.7.x): menyer, stöd-meny, autostart och auto-uppdatering finns.
+Batch #3 — helt nya förslag, inget återbrukat från 25-listan eller batch #1/#2:
 
 | # | Förslag | Beskrivning |
 |---|---------|-------------|
@@ -111,6 +118,25 @@ Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2:
 | 8 | Sök & ersätt över alla rader | Sök/ersätt i alla etikettrader med förhandsgranskning av ändringarna innan de appliceras. |
 | 9 | Snabbkommandon | Ctrl+P = skriv ut direkt, Ctrl+E = Export-mappen, F5 = sök uppdatering, Ctrl+F = sök i loggar (dokumenteras i Hjälp). |
 | 10 | Månadsrapport-PDF | Sammanfattning av månadens aktivitet ur dagloggen (poster/PDF/utskrift/fel) som utskriftsklar A4. |
+
+---
+
+## Aktiv batch — #4 (2026-12-01) · 10 nya förslag
+
+Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2/#3:
+
+| # | Förslag | Beskrivning |
+|---|---------|-------------|
+| 1 | Namngivna förinställningar (profiler) | Spara hela inställnings-uppsättningen (logotyp, typ, marginaler, år/lappar) som namngiven förinställning — snabbbyte i en rullgardin. |
+| 2 | CSV-import av etikettrader | Läs CSV/Excel-export → fyll etikettradrna med kolumn-mappning (förhandsvisning innan). |
+| 3 | QR-kod på etiketten | Valbar QR (länk/verifikat-ID) bredvid streckkoden — ren Python, inga nya tunga beroenden. |
+| 4 | Live-förhandsvisning av etiketten | Liten rendering av en etikett i Generator-panelen (samma ritmotor → PNG via PyMuPDF), uppdateras vid varje ändring. |
+| 5 | Revisionsspår-CSV | Export av allt skapade/utskrivna (ur dagloggen) som CSV — redo för bokföringen. |
+| 6 | Antal kopior per lapp | "×N kopior"-val vid skapande — samma lapp flera gånger utan att skapa PDF:en flera gånger. |
+| 7 | "Ny session"-knapp | Nollställ etiketter + period/år med ett klick (snabbstart ny månad, settings bevarade). |
+| 8 | Danska + finska månadsnamn | Verifikat-språken utökas till 5 (se/en/no + da/fi). |
+| 9 | Skrivarkontroll före direktutskrift | Varning om standardskrivaren är offline/pausad innan "Skriv ut direkt". |
+| 10 | Månadssamling-PDF | Samlar månadens alla skapade PDF:er i EN A4-samling med innehållsförteckning först. |
 
 ---
 

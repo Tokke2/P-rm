@@ -5,10 +5,31 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.25 — Sammanslagen & uppdaterad
+  Specifikation v7.26 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-01
   Status: AKTIV UTVECKLING
 <!--
+  v7.26 — ÄNDRINGAR (2026-12-01, v1.16.0 — logotyp-rullgardin + verifiering + garantier)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "logotypen finns inte med, är den för liten i svg
+    mallen?" + "logotyp ska väljas från en rullgardinlista" + "ta bort
+    så endast en branch är kvar … - hård regel" + regler-recap (AGENTS
+    redan konsoliderad; JA bekräftat).
+  · DIAGNOS: storleksmotorn bevisad OK — alla SVG-varianter (w/h,
+    viewBox, liten w/h) ritas ~98 % av etikettbredden; saknad logo i
+    användarens PDF kan ej reproduceras → garanti-trippel: floor
+    LOGO_MIN_WIDTH_RATIO 0.55 (marginal-fall), skapar-verifiering
+    pdf_has_embedded_images → varning + LOGO_DRAW (aldrig tysta),
+    98 %-vakttest.
+  · NYTT: logotyp-rullgardin (ParmComboBox, StrongFocus/hjul-vakt,
+    _refresh_logo_combo ur Logotyp-mappen, ↻, val utanför mappen
+    bevarad "★", gemensam _load_logo_from_path för bläddra + combo,
+    i18n). Pyflakes vakten fångade saknad Tuple-import (fixad).
+  · BRANCHER: main + arena/813a1786-p-rm RADERADE (gh api DELETE);
+    arena/5b52c0a6-p-rm = GitHub-default — låst tills användaren byter
+    default i GitHub Settings (token saknar admin). AGENTS §1 + §11.
+  · BATCH #4 visad (10-meddelanderegeln). Tester: 7 nya — 273 totalt.
+-->
   v7.25 — ÄNDRINGAR (2026-12-01, v1.15.8 — mushjul endast vid aktiv markering)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "alla textfält ska ej reragera på musscroll om

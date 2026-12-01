@@ -30,11 +30,15 @@ appens teknik (se §12).
   (kräver admin-rättighet). Den är **frusen — läs/committa/pusha aldrig
   dit**. Gäller tills admin-rättighet byter default-branch, varefter
   `arena/5b52c0a6-p-rm` (och `main`) raderas helt.
-* `main` står kvar som GitHub:s default-branch endast för att sandboxens
-  token saknar admin-rättighet att byta/radera den. `main` är **förbjudet
-  område**: aldrig committa, pusha eller merga emot den, och den ska
-  aldrig återskapas eller uppdateras — **speciellt inte vid
-  appuppdateringar**.
+* **Branch-städning genomförd (2026-12-01):** `main` RADERAD från
+  GitHub ✓ och främmande session-branch `arena/813a1786-p-rm` RADERAD ✓
+  — regeln "jobba aldrig emot main" är nu historisk (den finns inte).
+  Kvar på GitHub: arbetsbranchen `arena/684c29e9-p-rm` + den gamla
+  `arena/5b52c0a6-p-rm` som är GitHub:s default-branch och EJ kan
+  raderas innan default byts (sandboxens token saknar admin-rätt för
+  `PATCH /repos`). **Användaren byter** i GitHub → Settings → General →
+  Default branch = `arena/684c29e9-p-rm` → därefter raderas den gamla
+  helt och kriteriet "exakt EN branch" är uppnått.
 * **Aldrig merge eller PR** — inte `git merge`, inte `gh pr merge`, inte
   `gh pr create`; inga mergar och inga pull requests i någon form.
   Ändringar committas alltid direkt på arbetsbranchen. Befintliga PR:er
@@ -205,6 +209,11 @@ appens teknik (se §12).
   musscroll om de inte är aktivt markerade — `ParmComboBox`/`ParmSpinBox`
   (StrongFocus + `hasFocus`-vakt) gäller ALLA fält; utan fokus rullar
   omgivande område i stället (`event.ignore()`).
+* **Logotyp-garantier (v1.16.0)**: garanterad minsta logotypbredd
+  (55 % av etikettbredden, höjd-tak respekteras) + **skapar-verifiering** —
+  skapad verifikat/etikett-PDF kontrolleras innehålla vald logotyp
+  (annars varning + LOGO_DRAW-logg, aldrig tyst); logotyp väljs från
+  **RULLGARDIN** ur Logotyp-mappen (↻-uppdatering, bläddra kvar som alt).
 * **Inställningar**: egen underflik för att skapa profiler **endast i
   appar som använder profiler** (Pärmetikett Generator har profilhantering
   i `Script/label.py` → subflik aktuell här); ruttvalet/"valet av ruta"
