@@ -89,8 +89,51 @@ def _first_existing(candidates: List[Optional[str]]) -> Optional[str]:
     return next((p for p in candidates if p and os.path.isfile(p)), None)
 
 
+# Användar-kopplad Inkscape-väg (v1.16.2 — "Koppla Inkscape"-knappen).
+# Tom sträng = ingen koppling; auto-detektering + PyMuPDF används då.
+_preferred_inkscape = ""
+
+
+def set_preferred_inkscape(path: str) -> None:
+    """Sätter användarens Inkscape-väg ("" = koppla bort)."""
+    global _preferred_inkscape
+    _preferred_inkscape = str(path or "")
+
+
+def get_preferred_inkscape() -> str:
+    """Aktuell kopplad Inkscape-väg ("" = ej kopplad)."""
+    return _preferred_inkscape
+
+
+def validate_inkscape(path: str) -> Optional[str]:
+    """Testar att *path* är en fungerande Inkscape (kör --version).
+
+    Returnerar versionssträngen vid OK, None annars (fil saknas,
+    timeout, ogiltigt program). Används av koppla-bort/ koppla-knappen.
+    """
+    try:
+        result = subprocess.run(
+            [str(path), "--version"],
+            capture_output=True, text=True, timeout=10,
+        )
+        output = (result.stdout or "") + (result.stderr or "")
+        if result.returncode == 0 and "Inkscape" in output:
+            version_line = next(
+                (line.strip() for line in output.splitlines()
+                 if "Inkscape" in line),
+                output.strip().splitlines()[0] if output.strip() else "",
+            )
+            return version_line
+        return None
+    except Exception:
+        return None
+
+
 def find_inkscape() -> Optional[str]:
-    """Letar efter Inkscape i PATH och vanliga installationsplatser."""
+    """Letar efter Inkscape: användarens kopplade väg FÖRST, sedan
+    PATH + vanliga installationsplatser."""
+    if _preferred_inkscape and os.path.isfile(_preferred_inkscape):
+        return _preferred_inkscape
     return _first_existing([
         shutil.which("inkscape"),
         r"C:\Program Files\Inkscape\bin\inkscape.exe",
@@ -424,6 +467,16 @@ def convert_svg_to_png(svg_path: str, width_px: int) -> Optional[str]:
     source = Path(svg_path)
     if not source.is_file():
         return None
+
+    # 0) Användar-KOPPLAD Inkscape FÖRST (v1.16.2 — användarens val;
+    #    koppling är VALFIK — PyMuPDF nedan är alltid fallback).
+    if _preferred_inkscape:
+        out = _new_temp_png()
+        if _inkscape_export(str(source), out, width_px):
+            print(f"[SVG] ✓ Konverterad med Inkscape (kopplad, {width_px} px)")
+            return out
+        _remove(out)
+        print("[SVG] kopplad Inkscape misslyckades — försöker PyMuPDF")
 
     # 1) PyMuPDF — HUVUDVÄG (ingår i requirements; inga externa
     #    verktyg behövs. Inkscape är aldrig ett krav, bara fallback.)
@@ -831,6 +884,9 @@ __all__ = [
     "estimate_luminance",
     "estimate_logo_shade",
     "pdf_has_embedded_images",
+    "set_preferred_inkscape",
+    "get_preferred_inkscape",
+    "validate_inkscape",
     "compute_centered_logo_position",
     "list_logos_in_folder",
     "RASTER_FORMATS",

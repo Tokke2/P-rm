@@ -31,7 +31,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "verifikat_language": "se",   # se | en | no             (förslag #11)
     "barcode_labels": False,      # Code 128-B på etiketter   (förslag #2)
     "corner_marks": False,        # förstärkta hörnmarkeringar (förslag #22)
-    "logo_contrast": True,        # automatisk logotypkontrast (förslag #16; v1.15.4 default på — inversen gäller ändå alltid)
+    "logo_contrast": True,
+    "inkscape_path": "",           # kopplad Inkscape (valfri integration v1.16.2)        # automatisk logotypkontrast (förslag #16; v1.15.4 default på — inversen gäller ändå alltid)
     "auto_update_daily": True,    # auto-uppdatering 00:00 varje dag (REQ-K4)
     "minimize_to_tray": False,    # stäng = minimera till systemfältet (#1)
     "separate_row_pdfs": False,   # även en PDF per rad utöver samlad (#5)

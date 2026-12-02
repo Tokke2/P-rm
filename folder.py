@@ -223,6 +223,8 @@ _I18N: dict = {
     "🔽 Starta minimerad i systemfältet (tray)":
         "🔽 Start minimized to system tray",
     "Logotyp": "Logo",
+    "🔗 Koppla Inkscape": "🔗 Link Inkscape",
+    "🔌 Koppla bort Inkscape": "🔌 Unlink Inkscape",
     "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
     "🖨 Skriv ut igen": "🖨 Print again",
     "Spara dagliga loggar (dagar):": "Keep daily logs (days):",
@@ -671,6 +673,11 @@ class MainWindow(QMainWindow):
         # i slutet av _build_generator_tab → AttributeError vid start.
         self.update_label_fields(False)
         self._refresh_logo_combo()
+        # v1.16.2: Inkscape-koppling från settings + UI-status
+        LogoModule.set_preferred_inkscape(
+            str(self.saved.get("inkscape_path", "") or "")
+        )
+        self._update_inkscape_status()
 
         # Statusrad
         status = QLabel(
@@ -1046,6 +1053,21 @@ class MainWindow(QMainWindow):
         logo_refresh.clicked.connect(self._refresh_logo_combo)
         combo_row.addWidget(logo_refresh)
         logo_v.addLayout(combo_row)
+        # v1.16.2: koppla INKSCAPE (användaren installerar gärna Inkscape
+        # och vill koppla ihop dom — kopplingen är VALFIK; PyMuPDF är
+        # fortfarande huvudväg om Inkscape ej kopplad/fungerande).
+        self.inkscape_btn = QPushButton("🔗 Koppla Inkscape")
+        self.inkscape_btn.setToolTip(
+            "Koppla din Inkscape-installation (valfri). Hittas ej: välj "
+            "inkscape.exe manuellt. Kopplad Inkscape används FÖRST vid "
+            "SVG/EPS-konvertering."
+        )
+        self.inkscape_btn.clicked.connect(self.toggle_inkscape_link)
+        logo_v.addWidget(self.inkscape_btn)
+        self.inkscape_label = QLabel()
+        self.inkscape_label.setObjectName("muted")
+        self.inkscape_label.setWordWrap(True)
+        logo_v.addWidget(self.inkscape_label)
         choose = QPushButton("📁 Välj logotyp (PDF/SVG/EPS…)")
         choose.clicked.connect(self.choose_logo)
         logo_v.addWidget(choose)
@@ -1550,6 +1572,7 @@ class MainWindow(QMainWindow):
             "separate_row_pdfs": self.separate_rows_check.isChecked(),
             "start_minimized": self.start_minimized_check.isChecked(),
             "log_retention_days": self.log_retention_spin.value(),
+            "inkscape_path": LogoModule.get_preferred_inkscape(),
             "label_count": self.antal_spin.value(),
             "last_logo_path": self.logo_path or "",
             "window_geometry": (
@@ -1641,6 +1664,69 @@ class MainWindow(QMainWindow):
         else:
             self.logo_label.setText("Ingen logotyp vald")
             self.logo_label.setStyleSheet("color: #7A8797;")
+
+    def _update_inkscape_status(self) -> None:
+        """Uppdaterar koppla-knappen + statusraden för Inkscape."""
+        kopplad = LogoModule.get_preferred_inkscape()
+        if kopplad:
+            self.inkscape_btn.setText("🔌 Koppla bort Inkscape")
+            self.inkscape_label.setText(f"✓ Inkscape kopplad: {kopplad}")
+            self.inkscape_label.setStyleSheet("color: green;")
+        else:
+            self.inkscape_btn.setText("🔗 Koppla Inkscape")
+            self.inkscape_label.setText(
+                "Inkscape ej kopplad (valfri — PyMuPDF används)"
+            )
+            self.inkscape_label.setStyleSheet("color: #7A8797;")
+
+    def toggle_inkscape_link(self) -> None:
+        """Koppla ihop med Inkscape: auto-detektering först (PATH +
+        vanliga platser), annars filväljare; validera --version; koppla
+        bort om redan kopplad."""
+        if LogoModule.get_preferred_inkscape():
+            LogoModule.set_preferred_inkscape("")
+            self.saved["inkscape_path"] = ""
+            LoggModule.logg.log_app("Inkscape kopplades bort", kategori="LOGO")
+            self._update_inkscape_status()
+            self.save_settings()
+            return
+        # auto-detektering
+        auto = LogoModule.find_inkscape()
+        if auto:
+            version = LogoModule.validate_inkscape(auto)
+            if version:
+                self._connect_inkscape(auto, version)
+                return
+        # manuell val — vanliga installationsmappar först
+        start = r"C:\Program Files\Inkscape\bin"
+        if not Path(start).is_dir():
+            start = r"C:\Program Files"
+        filepath, _filter = QFileDialog.getOpenFileName(
+            self, "Välj inkscape.exe", start,
+            "Inkscape (inkscape.exe);;Program (*.exe);;Alla filer (*)",
+        )
+        if not filepath:
+            return
+        version = LogoModule.validate_inkscape(filepath)
+        if not version:
+            QMessageBox.warning(
+                self, "Inkscape ej giltig",
+                f"{Path(filepath).name} svarade inte som Inkscape "
+                "(--version misslyckades).\n\nVälj inkscape.exe i "
+                "Inkscape-mappen (t.ex. C:\\Program Files\\Inkscape\\bin).",
+            )
+            return
+        self._connect_inkscape(filepath, version)
+
+    def _connect_inkscape(self, path: str, version: str) -> None:
+        """Sparar kopplingen + loggar + uppdaterar UI."""
+        LogoModule.set_preferred_inkscape(path)
+        self.saved["inkscape_path"] = path
+        LoggModule.logg.log_app(
+            f"Inkscape kopplad: {path} ({version})", kategori="LOGO"
+        )
+        self._update_inkscape_status()
+        self.save_settings()
 
     def _load_logo_from_path(self, filepath: str) -> bool:
         """Läser in vald logotypfil (v1.16.0: gemensam för rullgardin +

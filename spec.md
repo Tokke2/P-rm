@@ -5,10 +5,29 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.27 — Sammanslagen & uppdaterad
+  Specifikation v7.28 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.28 — ÄNDRINGAR (2026-12-02, v1.16.2 — Inkscape-koppling + Semesterlista-koll)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "jag installerar vincscape [Inkscape], knapp för
+    att kunna koppla ihop dom" + länk till Tokke2/Semesterlista:
+    "kolla i denna hur logotypen läses in".
+  · SEMESTERLISTA-KOLL (klonad + sökt): ingen logotyp-inläsning finns
+    (0 träffar på QIcon/QPixmap/setWindowIcon/PNG/drawImage/Image) —
+    plugins ritar text/tabeller via reportlab. Inget att återanvända.
+  · NYTT: inkscape_path-setting (''), set/get_preferred_inkscape,
+    validate_inkscape (--version, "Inkscape"-check), find_inkscape
+    prioriterar kopplad väg FÖRST (ogiltig → hoppa över), SVG/EPS-
+    pipeline steg 0 = kopplad Inkscape, sedan PyMuPDF (huvudväg —
+    Inkscape ALDRIG krav, §11), cairosvg, auto-Inkscape.
+  · GUI: "🔗 Koppla Inkscape"-knapp + status-muted-label i Logotyp-
+    rutan; toggle (auto-detekt → filväljare C:\Program Files\Inkscape\bin),
+    _connect_inkscape (spara + logg LOGO), _update_inkscape_status;
+    persistens i current_settings (P1-vakt) + återladdning i init.
+  · Tester: 8 nya (test_inkscape_koppling.py) — 284 totalt.
+-->
   v7.27 — ÄNDRINGAR (2026-12-02, v1.16.1 — BÅDA-varning + startlogotyp-logg)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshot: VERSION.txt 1.16.0 ✓, konsol visar

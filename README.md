@@ -6,6 +6,22 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.16.2 — Inkscape-koppling: knapp som kopplar ihop appen med ditt Inkscape
+
+* **"🔗 Koppla Inkscape"-knapp** i Logotyp-rutan: auto-detekterar din
+  installation (PATH + Program Files), validerar `--version` — hittas
+  den inte väljer du `inkscape.exe` manuellt. "🔌 Koppla bort" nollställer.
+* **Kopplad Inkscape används FÖRST** vid SVG/EPS-konvertering (ditt
+  val) — PyMuPDF är fortfarande huvudväg/fallback: **Inkscape är
+  ALDRIG ett krav**, appen funkar exakt som förut utan den.
+* Kopplingen **sparas** i settings och återställs vid start; statusrad
+  visar "✓ Inkscape kopplad: <väg>" eller "ej kopplad (valfri)".
+* **Semesterlista-kollen**: repot har ingen logotyp-inläsning alls
+  (inga QIcon/QPixmap/drawImage) — dess PDF:er är text/tabell-only.
+  Inget att kopiera; vårt system (PyMuPDF + diagnos + verifiering) är
+  redan mer komplett.
+* Tester: 8 nya — **284 st totalt**
+
 ### v1.16.1 — BÅDA-varning + startlogotyp-logg + Illustratör-SVG-koll
 
 * **BÅDA-läget varnar nu också** om vald logotyp saknas i PDF:erna
