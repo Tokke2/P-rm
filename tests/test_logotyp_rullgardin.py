@@ -136,3 +136,34 @@ class SkaparVerifieringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V161VakterTests(unittest.TestCase):
+    """v1.16.1: verifiering-varningen gäller ÄVEN BÅDA-läget (aldrig
+    tysta) + misslyckad startlogotyp loggas med orsak."""
+
+    def test_bada_aggregated_logo_warning(self) -> None:
+        """BÅDA skickar warn_missing_logo=False + sammanställer EN varning."""
+        start = QT_SOURCE.index("def create_verifikat_both")
+        block = QT_SOURCE[start:QT_SOURCE.index("\n    def ", start + 4)]
+        self.assertIn("warn_missing_logo=False", block)
+        self.assertIn("saknar = [", block)
+        self.assertIn("Logotyp saknas i PDF", block)
+        self.assertIn('"LOGO_DRAW"', block)
+
+    def test_verifikat_has_warn_flag(self) -> None:
+        start = QT_SOURCE.index("def create_verifikat_pdf")
+        sig = QT_SOURCE[start:QT_SOURCE.index("-> Optional[Path]", start)]
+        self.assertIn("warn_missing_logo: bool = True", sig)
+
+    def test_startup_logo_failure_logged(self) -> None:
+        """Sparad logotyp som inte kan läsas vid start → LOGO_LOAD-logg."""
+        cls_start = QT_SOURCE.index("class MainWindow(QMainWindow):")
+        init_src = (
+            QT_SOURCE[cls_start:].split("def __init__")[1].split("def ")[0]
+        )
+        # strängen är radbruten i källan — vakt på delarna
+        self.assertIn("kunde ", init_src)
+        self.assertIn("inte läsas vid start", init_src)
+        self.assertIn("LogoModule.last_logo_error()", init_src)
+        self.assertIn('"LOGO_LOAD"', init_src)

@@ -5,10 +5,27 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.26 — Sammanslagen & uppdaterad
-  Senast uppdaterad: 2026-12-01
+  Specifikation v7.27 — Sammanslagen & uppdaterad
+  Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.27 — ÄNDRINGAR (2026-12-02, v1.16.1 — BÅDA-varning + startlogotyp-logg)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDAR-RAPPORT (screenshot: VERSION.txt 1.16.0 ✓, konsol visar
+    Tadega_AB.svg LÄST 474×80 + "Kunde inte läsa: Tadega AB.svg" — TVÅ
+    filer, en fungerar): "varför funkar ej logotyp?" + verifikat utan
+    logotyp.
+  · KONSOL-KOLL: 8 Illustrator-SVG-funktioner (xlink/use, tspan,
+    gradient, clipPath, metadata/DOCTYPE, style, bezier, textLength)
+    alla LÄSTA — en fil som faller är sannolikt skadad (dialog visar
+    ORSAK).
+  · FIX 1 (bugg): verifiering-varningen visades EJ i BÅDA-läget
+    (show_message=False) — nu warn_missing_logo-flagga; BÅDA
+    sammanställer EN varning efter loopen (HÅRD: fel aldrig tysta).
+  · FIX 2: sparad logotyp som inte kan läsas vid START loggas med
+    orsak (LOGO_LOAD) — tidigare tyst försvinnande efter omstart.
+  · Tester: 3 nya — 276 totalt.
+-->
   v7.26 — ÄNDRINGAR (2026-12-01, v1.16.0 — logotyp-rullgardin + verifiering + garantier)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "logotypen finns inte med, är den för liten i svg

@@ -620,6 +620,15 @@ class MainWindow(QMainWindow):
         if self.logo_path and Path(self.logo_path).is_file():
             self.prepared_logo = LabelModule.load_and_resize_logo(self.logo_path)
             if not self.prepared_logo:
+                # v1.16.1 (HÅRD: fel aldrig tysta): sparad logotyp som
+                # inte kan läsas vid start LOGGAS med orsak — annars
+                # "försvinner" logotypen tyst efter uppdatering.
+                LoggModule.logg.log_error(
+                    "LOGO_LOAD",
+                    f"Sparad logotyp {Path(self.logo_path).name} kunde "
+                    "inte läsas vid start: "
+                    + (LogoModule.last_logo_error() or "okänd orsak"),
+                )
                 self.logo_path = None
 
         self.label_rows: List[tuple] = []   # (QCheckBox, QPlainTextEdit)
@@ -2085,7 +2094,8 @@ class MainWindow(QMainWindow):
         )
 
     def create_verifikat_pdf(
-        self, per_month: Optional[int] = None, show_message: bool = True
+        self, per_month: Optional[int] = None, show_message: bool = True,
+        warn_missing_logo: bool = True,
     ) -> Optional[Path]:
         self.on_logo_top_changed(save=False)
         try:
@@ -2141,7 +2151,10 @@ class MainWindow(QMainWindow):
                 f"Logotyp saknas i skapad {out_path.name} trots vald "
                 "logotyp — se Loggar/Hjälp.",
             )
-            if show_message:
+            # v1.16.1: varningen visas även när show_message=False
+            # (BÅDA-läget) — HÅRD: fel aldrig tysta. BÅDA skickar
+            # warn_missing_logo=False och sammanställer EN dialog.
+            if warn_missing_logo:
                 QMessageBox.warning(
                     self, "Logotyp saknas i PDF",
                     f"Vald logotyp kunde inte ritas in i {out_path.name}.\n\n"
@@ -2178,11 +2191,33 @@ class MainWindow(QMainWindow):
             return
         created = []
         for count in (1, 2):
-            path = self.create_verifikat_pdf(count, show_message=False)
+            path = self.create_verifikat_pdf(
+                count, show_message=False, warn_missing_logo=False
+            )
             if path:
                 created.append((count, path))
         if not created:
             return
+        # v1.16.1: EN sammanställd logotyp-varning för BÅDA (HÅRD: fel
+        # aldrig tysta — även när show_message=False).
+        if self.prepared_logo is not None:
+            saknar = [
+                p.name for _c, p in created
+                if not LogoModule.pdf_has_embedded_images(p)
+            ]
+            if saknar:
+                LoggModule.logg.log_error(
+                    "LOGO_DRAW",
+                    "Logotyp saknas i: " + ", ".join(saknar),
+                )
+                QMessageBox.warning(
+                    self, "Logotyp saknas i PDF",
+                    "Vald logotyp kunde inte ritas in i:\n"
+                    + "\n".join(saknar)
+                    + "\n\nPDF:erna skapades, men UTAN logotyp. Testa "
+                    "välja logotypen på nytt eller använd PNG/PDF — se "
+                    "Loggar-fliken (LOGO_DRAW).",
+                )
         try:
             period = VerifikatModule.validate_period_mode(
                 self.period_combo.currentText()

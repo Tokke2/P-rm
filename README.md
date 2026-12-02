@@ -6,6 +6,19 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.16.1 — BÅDA-varning + startlogotyp-logg + Illustratör-SVG-koll
+
+* **BÅDA-läget varnar nu också** om vald logotyp saknas i PDF:erna
+  (bugg: verifiering-varningen undertrycktes när show_message=False) —
+  en sammanställd varning per skapande (HÅRD: fel aldrig tysta).
+* **Sparad logotyp som inte kan läsas vid start loggas nu** med orsak
+  (LOGO_LOAD) — logotypen "försvann" tidigare tyst efter omstart.
+* Kontrollerat att **alla 8 Illustrator-SVG-funktioner** (xlink/use,
+  tspan, gradienter, clipPath, metadata/DOCTYPE, style-attribut,
+  bezier-kurvor, textLength) laddas korrekt — en fil som ändå får
+  "Kunde inte läsas" är sannolikt skadad; dialogen visar orsak.
+* Tester: 3 nya — **276 st totalt**
+
 ### v1.16.0 — Logotyp-rullgardin + skapar-verifiering + garantier + branch-städning
 
 * **Logotyp väljs från RULLGARDIN** (användarönskemål): ny lista över
