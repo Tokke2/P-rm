@@ -6,6 +6,19 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.16.3 — Verifikat-STANDARD: 2 lappar per månad (accent-knapp)
+
+* **"🧾 Skapa STANDARD (2 / månad)"** — ny accent-knapp (först i
+  Verifikat-rutan) som skapar verifikatet med **exakt 2 lappar per
+  månad** (användarönskemål: "i verifikat ska standarden vara 2 lappar
+  per månad") — oavsett vad antal-fältet visar.
+* "Skapa valt antal / månad" (fält-styrd, default 2) + "Skapa BÅDA
+  (1 & 2)" finns kvar som vanliga knappar.
+* **Logotypen synns nu i verifikaten** (bekräftat i din screenshot —
+  Tadega AB ovanför VERIFIKAT/AUG/2/2026).
+* Default i settings förblir 2 (vakttest).
+* Tester: 3 nya — **287 st totalt**
+
 ### v1.16.2 — Inkscape-koppling: knapp som kopplar ihop appen med ditt Inkscape
 
 * **"🔗 Koppla Inkscape"-knapp** i Logotyp-rutan: auto-detekterar din

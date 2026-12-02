@@ -223,6 +223,7 @@ _I18N: dict = {
     "🔽 Starta minimerad i systemfältet (tray)":
         "🔽 Start minimized to system tray",
     "Logotyp": "Logo",
+    "🧾 Skapa STANDARD (2 / månad)": "🧾 Create STANDARD (2 / month)",
     "🔗 Koppla Inkscape": "🔗 Link Inkscape",
     "🔌 Koppla bort Inkscape": "🔌 Unlink Inkscape",
     "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
@@ -1176,6 +1177,15 @@ class MainWindow(QMainWindow):
         verifikat_v.addWidget(self.verifikat_info)
         self._update_verifikat_info()
 
+        # v1.16.3: STANDARD = 2 lappar per månad (användarönskemål) —
+        # accent-knappen skapar ALLTID exakt 2, oavsett fältet.
+        verifikat_std = QPushButton("🧾 Skapa STANDARD (2 / månad)")
+        verifikat_std.setObjectName("accent")
+        # lambda sväljer Qt:s checked-argument (P0-vakten §kopplingar)
+        verifikat_std.clicked.connect(
+            lambda _checked=False: self.create_verifikat_pdf(2)
+        )
+        verifikat_v.addWidget(verifikat_std)
         verifikat_one = QPushButton("🧾 Skapa valt antal / månad")
         # P0-fix (v1.15.3): direkt connect skickade Qt:s checked=False
         # in i per_month-parametern → int(False)=0 → "måste vara 1–12"
@@ -1185,7 +1195,6 @@ class MainWindow(QMainWindow):
         )
         verifikat_v.addWidget(verifikat_one)
         verifikat_both = QPushButton("🧾 Skapa BÅDA (1 & 2 per månad)")
-        verifikat_both.setObjectName("accent")
         verifikat_both.clicked.connect(self.create_verifikat_both)
         verifikat_v.addWidget(verifikat_both)
         left_v.addWidget(verifikat_box)

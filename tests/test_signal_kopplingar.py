@@ -105,3 +105,27 @@ class VerifikatValideringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StandardKnapptests(unittest.TestCase):
+    """v1.16.3: verifikat-standarden = 2 lappar/månad — accent-knappen
+    skapar ALLTID exakt 2 (oavsett fältet), BÅDA utan accent."""
+
+    def test_standard_button_accent_and_always_two(self) -> None:
+        self.assertIn('QPushButton("🧾 Skapa STANDARD (2 / månad)")',
+                      QT_SOURCE)
+        std = QT_SOURCE[QT_SOURCE.index("verifikat_std = QPushButton"):
+                        QT_SOURCE.index("verifikat_one = QPushButton")]
+        self.assertIn('setObjectName("accent")', std)
+        self.assertIn("self.create_verifikat_pdf(2)", std)
+
+    def test_bada_button_no_longer_accent(self) -> None:
+        self.assertNotIn(
+            'verifikat_both.setObjectName("accent")', QT_SOURCE
+        )
+
+    def test_default_two_unchanged(self) -> None:
+        from Script import settings_store
+        self.assertEqual(
+            settings_store.DEFAULT_SETTINGS["verifikat_per_month"], 2
+        )

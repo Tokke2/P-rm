@@ -5,10 +5,22 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.28 — Sammanslagen & uppdaterad
+  Specifikation v7.29 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.29 — ÄNDRINGAR (2026-12-02, v1.16.3 — verifikat-STANDARD 2 lappar/månad)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "i verifikat ska standarden vara 2 lappar per
+    månad" (screenshot bekräftar: logotypen syns nu i PDF:erna —
+    Tadega AB ovanför VERIFIKAT/AUG/2/2026).
+  · NYTT: accent-knapp "🧾 Skapa STANDARD (2 / månad)" FÖRST i
+    Verifikat-rutan → create_verifikat_pdf(2) (ALLTID exakt 2,
+    oavsett fältet); "Skapa valt antal / månad" (fält-styrd) och
+    "Skapa BÅDA (1 & 2)" nedan som vanliga knappar (accent bort från
+    BÅDA). i18n-pair. DEFAULT verifikat_per_month = 2 oförändrad.
+  · Tester: 3 nya (StandardKnapptests) — 287 totalt.
+-->
   v7.28 — ÄNDRINGAR (2026-12-02, v1.16.2 — Inkscape-koppling + Semesterlista-koll)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "jag installerar vincscape [Inkscape], knapp för
