@@ -157,6 +157,36 @@ def extract_archive(tar_gz: Path, dest_dir: Path) -> Path:
     return dest_dir
 
 
+MANIFEST_NAME = "RELEASE_MANIFEST.json"
+
+
+def verify_manifest(release_root: Path) -> Tuple[bool, str]:
+    """Verifierar extraherat arkiv mot dess manifest (v1.16.4).
+
+    RELEASE_MANIFEST.json i arkivroten (committad i repot → följer med
+    i release-arkivet) listar sha256 för varje fil. Alla poster måste
+    matcha de extraherade filerna — annars är arkivet skadat under
+    nedladdning och uppdateringen AVBRYTER utan att röra något.
+    Saknas manifest (äldre release) → godtas (bakåtkompabilitet).
+    """
+    manifest_path = Path(release_root) / MANIFEST_NAME
+    if not manifest_path.is_file():
+        return True, "ingen manifest (äldre release) — hoppades över"
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sha = data.get("sha256", {})
+        version = data.get("version", "?")
+    except Exception as exc:
+        return False, f"manifest oläsligt: {exc}"
+    for rel, expected in sorted(sha.items()):
+        fil = Path(release_root) / rel
+        if not fil.is_file():
+            return False, f"fil saknas i arkivet: {rel}"
+        if _hash_file(fil) != expected:
+            return False, f"fil skadad i arkivet: {rel}"
+    return True, f"{len(sha)} filer OK (v{version})"
+
+
 def _hash_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -534,6 +564,20 @@ def _run_update_locked(
         except Exception as exc:
             _fel("UPD_DOWNLOAD", f"Nedladdning/utpackning misslyckades: {exc}")
             return {"ok": False, "steg": "download", "fel": str(exc), "tag": tag}
+
+        # v1.16.4: arkiv-integritet — extraherade filer måste matcha
+        # RELEASE_MANIFEST.json (sha256) FÖRE någon jämförelse/ändring.
+        ok_manifest, manifest_medd = verify_manifest(release_root)
+        if not ok_manifest:
+            _fel("UPD_MANIFEST", f"Arkivet skadat: {manifest_medd}")
+            return {
+                "ok": False, "steg": "manifest", "fel": manifest_medd,
+                "tag": tag,
+                "meddelande": (
+                    "Arkivet skadades troligen under nedladdning — "
+                    "kör uppdateringen igen. (Ingenting ändrades.)"
+                ),
+            }
 
         diff = compare_files(current_root, release_root)
         log.log_app(

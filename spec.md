@@ -5,10 +5,30 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.29 — Sammanslagen & uppdaterad
+  Specifikation v7.30 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.30 — ÄNDRINGAR (2026-12-02, v1.16.4 — diagnostikrapport + arkiv-checksumma)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARVAL: "2, 3" ur rekommendationslistan (diagnostikrapport +
+    updater-checksumma).
+  · NY Script/diagnostik.py: build_diagnostic_report (ren funktion —
+    version/Python/bibliotek via importlib.metadata, settings rensade
+    på last_logo_path/window_geometry av anroparen, bara filNAMN för
+    logo/inkscape/export, aktiva fel via active_errors, senaste 40 via
+    recent_app, dagloggs-räknare) + write_report → Loggar/diagnostik/.
+  · GUI: "📋 Skapa diagnostikrapport" på Hjälp-fliken →
+    create_diagnostic_report (poppar känsliga nycklar, samlar, skriver,
+    öppnar, i18n).
+  · UPDATER: RELEASE_MANIFEST.json i repot (sha256 × alla tracked
+    filer, version) följer med arkivet; verify_manifest() efter
+    extract FÖRE compare — skadat arkiv → _fel("UPD_MANIFEST") +
+    avbrott utan ändringar; saknas manifest (äldre release) → bakåt-
+    kompabelt. Vakttest (test_manifest) tvingar omgenerering per
+    release (fångade stale-manifest direkt — arbetar som designat).
+  · Tester: 9 nya (test_diagnostik.py) — 296 totalt.
+-->
   v7.29 — ÄNDRINGAR (2026-12-02, v1.16.3 — verifikat-STANDARD 2 lappar/månad)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "i verifikat ska standarden vara 2 lappar per

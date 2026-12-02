@@ -61,6 +61,7 @@ except ImportError as exc:  # tydligt fel i stället för traceback
 from Script import (
     appbrand as BrandModule,
     arkivindex as ArkivindexModule,
+    diagnostik as DiagnostikModule,
     autostart as AutostartModule,
     label as LabelModule,
     loggar as LoggModule,
@@ -224,6 +225,7 @@ _I18N: dict = {
         "🔽 Start minimized to system tray",
     "Logotyp": "Logo",
     "🧾 Skapa STANDARD (2 / månad)": "🧾 Create STANDARD (2 / month)",
+    "📋 Skapa diagnostikrapport": "📋 Create diagnostics report",
     "🔗 Koppla Inkscape": "🔗 Link Inkscape",
     "🔌 Koppla bort Inkscape": "🔌 Unlink Inkscape",
     "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
@@ -1375,11 +1377,74 @@ class MainWindow(QMainWindow):
 
     def _build_help_tab(self) -> None:
         layout = QVBoxLayout(self.help_tab)
+        # v1.16.4: diagnostikrapport — all supportinfo i EN fil
+        diag_row = QHBoxLayout()
+        diag_btn = QPushButton("📋 Skapa diagnostikrapport")
+        diag_btn.setToolTip(
+            "Samlar version, bibliotek, inställningar (utan känsliga "
+            "vägar), aktiva fel och senaste loggrader i en textfil i "
+            "Loggar\\diagnostik\\ — skicka den vid supportärenden."
+        )
+        diag_btn.clicked.connect(self.create_diagnostic_report)
+        diag_row.addWidget(diag_btn)
+        diag_row.addStretch(1)
+        layout.addLayout(diag_row)
         help_view = QPlainTextEdit()
         help_view.setReadOnly(True)
         self.help_view = help_view   # språkbyte uppdaterar via apply_language
         help_view.setPlainText(build_help_text())
         layout.addWidget(help_view)
+
+    def create_diagnostic_report(self) -> None:
+        """Skapar diagnostikrapport (v1.16.4) i Loggar/diagnostik/.
+
+        Känsliga vägar tas BORT (last_logo_path/window_geometry ur
+        settings; endast filNAMN för logotyp/inkscape) — rapporten är
+        säker att skicka.
+        """
+        settings = dict(self.current_settings())
+        settings.pop("last_logo_path", None)
+        settings.pop("window_geometry", None)
+        logo_namn = (
+            Path(self.logo_path).name if self.logo_path else ""
+        )
+        typfiler: List[str] = []
+        try:
+            for fil in sorted(DEFAULT_LOGO_FOLDER.iterdir()):
+                if fil.is_file():
+                    typfiler.append(
+                        f"{fil.name} ({fil.stat().st_size // 1024} kB)"
+                    )
+        except OSError:
+            pass
+        version_fil = Path(__file__).resolve().parent / "VERSION.txt"
+        try:
+            installerad = version_fil.read_text(encoding="utf-8").strip()
+        except OSError:
+            installerad = "?"
+        text = DiagnostikModule.build_diagnostic_report(
+            installed_version=installerad,
+            settings=settings,
+            logg=LoggModule.logg,
+            logo_name=logo_namn,
+            inkscape_path=LogoModule.get_preferred_inkscape(),
+            export_folder=LabelModule.get_export_folder(),
+            logotyp_files=typfiler,
+        )
+        path = DiagnostikModule.write_report(
+            text, Path(__file__).resolve().parent / "Loggar"
+        )
+        LoggModule.logg.log_app(
+            f"Diagnostikrapport skapad: {path.name}", kategori="LOGG"
+        )
+        self.open_file(path)
+        QMessageBox.information(
+            self, "Diagnostikrapport",
+            f"✓ {path.name}\n\n"
+            f"Sparad i:\n{path.parent}\n\n"
+            "Skicka denna fil vid supportärenden — den innehåller "
+            "inga känsliga vägar.",
+        )
 
     # ──────────────────────────────────────────────────────
     # LOGGAR-FLIK (§8) — sortera + flytta kolumner (§10, inbyggt i Qt)

@@ -6,6 +6,20 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.16.4 — Diagnostikrapport + arkiv-checksumma (sha256-manifest)
+
+* **📋 Skapa diagnostikrapport** (Hjälp-fliken): samlar version,
+  Python/bibliotek, inställningar (utan känsliga vägar — bara filnamn),
+  logotyp-mappens innehåll, **aktiva fel** och **de senaste 40
+  loggraderna** i EN textfil i `Loggar\diagnostik\` som öppnas direkt —
+  skicka den vid supportärenden (fångar allt på en gång).
+* **Arkiv-checksumma (säkrare updater)**: `RELEASE_MANIFEST.json`
+  (sha256 för varje släppt fil) följer med release-arkivet; updateraren
+  **verifierar extraherade filer mot manifestet FÖRE någon ändring** —
+  skadat arkiv (halv-nedladdat) avbryts med tydligt fel, ingenting
+  röras. Vakttest tvingar omgenerering vid varje release.
+* Tester: 9 nya — **296 st totalt**
+
 ### v1.16.3 — Verifikat-STANDARD: 2 lappar per månad (accent-knapp)
 
 * **"🧾 Skapa STANDARD (2 / månad)"** — ny accent-knapp (först i
