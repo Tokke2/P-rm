@@ -37,7 +37,7 @@ from Script import skarm as SkarmModule
 SkarmModule.ensure_no_console_streams()
 
 try:
-    from PySide6.QtCore import QTimer, QUrl, Qt
+    from PySide6.QtCore import QSize, QTimer, QUrl, Qt
     from PySide6.QtGui import (
         QAction, QDesktopServices, QFont, QIcon, QPixmap,
     )
@@ -63,6 +63,7 @@ from Script import (
     arkivindex as ArkivindexModule,
     diagnostik as DiagnostikModule,
     autostart as AutostartModule,
+    ikoner as IkonerModule,
     label as LabelModule,
     loggar as LoggModule,
     logotyp as LogoModule,
@@ -95,8 +96,10 @@ BG = "#F4F6F9"
 
 DEFAULT_LOGO_FOLDER = Path(__file__).parent / "Logotyp"
 ASSETS_FOLDER = Path(__file__).parent / "assets"
+ICONS_FOLDER = ASSETS_FOLDER / "ikoner"
 APP_LOGOTYP_SVG = ASSETS_FOLDER / "app_logotyp.svg"
 APP_LOGOTYP_ICON = ASSETS_FOLDER / "app_logotyp_512.png"
+APP_LOGOTYP_ICO = ASSETS_FOLDER / "app_logotyp.ico"
 
 # Stöd (frivilligt — appen är gratis och reklamfri, inga konton krävs)
 SUPPORT_LINKS = (
@@ -172,6 +175,9 @@ _I18N: dict = {
     "Logotyp": "Logo",
     "📁 Välj logotyp (PDF/SVG/EPS…)": "📁 Choose logo (PDF/SVG/EPS…)",
     "⭐ Använd appens logotyp (vektor)": "⭐ Use the app logo (vector)",
+    "⭐ Appens logotyp (vektor)": "⭐ App logo (vector)",
+    "🎨 Exportera tryckvektor (SVG + CMYK-PDF)":
+        "🎨 Export print vector (SVG + CMYK-PDF)",
     "📂 Öppna Logotyp-mappen": "📂 Open logo folder",
     "Ingen logotyp vald": "No logo selected",
     "✕ Ta bort logotyp": "✕ Remove logo",
@@ -259,6 +265,166 @@ def tr_text(text: str) -> str:
     return text
 
 
+_ICON_CACHE: Dict[Tuple[str, str], QIcon] = {}
+
+
+def _build_app_qicon() -> QIcon:
+    """Bygger skarp multi-size QIcon (16–512 px + .ico) för fönster & tray."""
+    icon = QIcon()
+    for px, filename in sorted(BrandModule.ICON_SIZES.items()):
+        png = ASSETS_FOLDER / filename
+        if png.is_file():
+            pix = QPixmap(str(png))
+            if not pix.isNull():
+                icon.addPixmap(pix)
+    if icon.isNull() and APP_LOGOTYP_ICO.is_file():
+        icon = QIcon(str(APP_LOGOTYP_ICO))
+    elif icon.isNull() and APP_LOGOTYP_ICON.is_file():
+        icon = QIcon(str(APP_LOGOTYP_ICON))
+    return icon
+
+
+def _brand_pixmap_hidpi(logical_px: int = 44) -> Optional[QPixmap]:
+    """Returnerar HiDPI-skalad QPixmap av appens logotyp (knivskarp på 4K)."""
+    screen = QApplication.primaryScreen()
+    dpr = max(1.0, float(screen.devicePixelRatio()) if screen else 1.0)
+    target_phys = max(logical_px, int(round(logical_px * dpr)))
+    if target_phys <= 128:
+        logo_file = ASSETS_FOLDER / "app_logotyp_128.png"
+    elif target_phys <= 256:
+        logo_file = ASSETS_FOLDER / "app_logotyp_256.png"
+    else:
+        logo_file = ASSETS_FOLDER / "app_logotyp_512.png"
+    if not logo_file.is_file():
+        logo_file = APP_LOGOTYP_ICON
+    if not logo_file.is_file():
+        return None
+    raw = QPixmap(str(logo_file))
+    if raw.isNull():
+        return None
+    scaled = raw.scaled(
+        target_phys, target_phys,
+        Qt.AspectRatioMode.KeepAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    scaled.setDevicePixelRatio(dpr)
+    return scaled
+
+
+def _make_vector_qicon(icon_name: str, variant: str = "default") -> QIcon:
+    """Bygger cachad multi-DPI QIcon (1x + 2x) ur SVG-ikon i Script/ikoner.py."""
+    cache_key = (icon_name, variant)
+    if cache_key in _ICON_CACHE:
+        return _ICON_CACHE[cache_key]
+    icon = QIcon()
+    for base_px in (18, 24):
+        raw_1x = IkonerModule.render_icon_png_bytes(
+            icon_name, base_px, variant=variant, icons_dir=ICONS_FOLDER
+        )
+        if raw_1x:
+            pix1 = QPixmap()
+            if pix1.loadFromData(raw_1x, "PNG"):
+                icon.addPixmap(pix1)
+        raw_2x = IkonerModule.render_icon_png_bytes(
+            icon_name, base_px * 2, variant=variant, icons_dir=ICONS_FOLDER
+        )
+        if raw_2x:
+            pix2 = QPixmap()
+            if pix2.loadFromData(raw_2x, "PNG"):
+                pix2.setDevicePixelRatio(2.0)
+                icon.addPixmap(pix2)
+    _ICON_CACHE[cache_key] = icon
+    return icon
+
+
+def _decorate_action_icon(action: QAction) -> None:
+    """Sätter skarp vektorikon på en QAction (bevarar i18n-nyckel)."""
+    sv_key = action.property("i18n_sv")
+    if not sv_key:
+        txt = action.text()
+        sv_key = _I18N_REVERSE.get(txt, txt)
+        action.setProperty("i18n_sv", sv_key)
+    icon_name = IkonerModule.TEXT_TO_ICON.get(str(sv_key))
+    if not icon_name:
+        return
+    qicon = _make_vector_qicon(icon_name)
+    if not qicon.isNull():
+        action.setIcon(qicon)
+        base_txt = (
+            _I18N.get(str(sv_key), str(sv_key))
+            if CURRENT_LANGUAGE == "en" else str(sv_key)
+        )
+        clean = IkonerModule.strip_leading_symbol(base_txt)
+        if clean:
+            action.setText(clean)
+
+
+def _apply_vector_icons(window) -> None:
+    """Applicerar enhetliga skarpa vektorikoner på flikar, knappar & menyer."""
+    tabs = getattr(window, "tabs", None)
+    if isinstance(tabs, QTabWidget):
+        tabs.setIconSize(QSize(18, 18))
+        for idx in range(tabs.count()):
+            sv_tab = tabs.tabBar().tabData(idx)
+            if not sv_tab:
+                t = tabs.tabText(idx)
+                sv_tab = _I18N_REVERSE.get(t, t)
+                tabs.tabBar().setTabData(idx, sv_tab)
+            icon_name = IkonerModule.TEXT_TO_ICON.get(str(sv_tab))
+            if icon_name:
+                qic = _make_vector_qicon(icon_name)
+                if not qic.isNull():
+                    tabs.setTabIcon(idx, qic)
+
+    for widget in QApplication.allWidgets():
+        if isinstance(widget, QPushButton):
+            sv_key = widget.property("i18n_sv")
+            if not sv_key:
+                t = widget.text()
+                sv_key = _I18N_REVERSE.get(t, t)
+                widget.setProperty("i18n_sv", sv_key)
+            icon_name = IkonerModule.TEXT_TO_ICON.get(str(sv_key))
+            if not icon_name:
+                continue
+            variant = (
+                "on_accent" if widget.objectName() == "accent" else "default"
+            )
+            qic = _make_vector_qicon(icon_name, variant=variant)
+            if not qic.isNull():
+                widget.setIcon(qic)
+                widget.setIconSize(QSize(18, 18))
+                base_txt = (
+                    _I18N.get(str(sv_key), str(sv_key))
+                    if CURRENT_LANGUAGE == "en" else str(sv_key)
+                )
+                widget.setText(IkonerModule.strip_leading_symbol(base_txt))
+
+    for top_action in window.menuBar().actions():
+        menu = top_action.menu()
+        if menu is None:
+            continue
+        for action in menu.actions():
+            _decorate_action_icon(action)
+            if action.menu() is not None:
+                for sub in action.menu().actions():
+                    _decorate_action_icon(sub)
+
+    tray = getattr(window, "tray", None)
+    if tray is not None and tray.contextMenu() is not None:
+        for action in tray.contextMenu().actions():
+            _decorate_action_icon(action)
+            if action.menu() is not None:
+                for sub in action.menu().actions():
+                    _decorate_action_icon(sub)
+
+    sok = getattr(window, "logg_sok", None)
+    if isinstance(sok, QLineEdit) and not sok.property("has_search_icon"):
+        s_icon = _make_vector_qicon("search")
+        if not s_icon.isNull():
+            sok.addAction(s_icon, QLineEdit.ActionPosition.LeadingPosition)
+            sok.setProperty("has_search_icon", True)
+
+
 def apply_language(window) -> None:
     """Går igenom alla widgets/menyer och översätter statiska texter.
 
@@ -276,9 +442,17 @@ def apply_language(window) -> None:
         elif isinstance(
             widget, (QCheckBox, QRadioButton, QPushButton, QLabel)
         ):
-            text = widget.text()
-            if text in mapping:
-                widget.setText(mapping[text])
+            sv_saved = widget.property("i18n_sv")
+            if sv_saved:
+                target = (
+                    _I18N.get(str(sv_saved), str(sv_saved))
+                    if CURRENT_LANGUAGE == "en" else str(sv_saved)
+                )
+                widget.setText(target)
+            else:
+                text = widget.text()
+                if text in mapping:
+                    widget.setText(mapping[text])
         elif isinstance(widget, QGroupBox):
             # QGroupBox har title()/setTitle() — INTE text()/setText()
             # (P0-fix v1.8.1: AttributeError vid språktillämpning).
@@ -293,11 +467,23 @@ def apply_language(window) -> None:
         if menu is None:
             continue
         for action in menu.actions():
-            if action.text() in mapping:
+            sv_act = action.property("i18n_sv")
+            if sv_act:
+                action.setText(
+                    _I18N.get(str(sv_act), str(sv_act))
+                    if CURRENT_LANGUAGE == "en" else str(sv_act)
+                )
+            elif action.text() in mapping:
                 action.setText(mapping[action.text()])
             if action.menu() is not None:
                 for sub in action.menu().actions():
-                    if sub.text() in mapping:
+                    sv_sub = sub.property("i18n_sv")
+                    if sv_sub:
+                        sub.setText(
+                            _I18N.get(str(sv_sub), str(sv_sub))
+                            if CURRENT_LANGUAGE == "en" else str(sv_sub)
+                        )
+                    elif sub.text() in mapping:
                         sub.setText(mapping[sub.text()])
     # Loggar-tabellrubriker
     fel_table = getattr(window, "fel_table", None)
@@ -309,6 +495,7 @@ def apply_language(window) -> None:
     help_view = getattr(window, "help_view", None)
     if help_view is not None:
         help_view.setPlainText(build_help_text())
+    _apply_vector_icons(window)
 
 
 def build_help_text() -> str:
@@ -331,10 +518,13 @@ def build_help_text() -> str:
   Pärmetikett Generator (Qt6) — {get_copyright_notice()}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-LOGOS:
+LOGOS & PRINT VECTOR:
   • PDF (first page), SVG, EPS, AI and raster
     (PNG, JPG, BMP, GIF, TIFF, WEBP)
-  • Vector logos are rendered to high-resolution PNG
+  • SVG & PDF vector logos are embedded as TRUE EDITABLE VECTOR
+    curves in generated PDFs (infinite sharpness for print!)
+  • 'Export print vector (SVG + CMYK-PDF)' exports editable print
+    originals (layered SVG + CMYK PDF with crop marks) to export/
   • {tool_text}
 
 LABEL TYPES:
@@ -393,10 +583,13 @@ SHORTCUTS:
   Pärmetikett Generator (Qt6) — {get_copyright_notice()}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-LOGOTYPER:
+LOGOTYPER & TRYCKVEKTOR:
   • PDF (första sidan), SVG, EPS, AI och raster
     (PNG, JPG, BMP, GIF, TIFF, WEBP)
-  • Vektorlogotyper renderas till högupplöst PNG
+  • SVG- & PDF-logotyper ritas som ÄKTA REDIGERBAR VEKTOR direkt i
+    PDF:erna (oändlig skärpa för tryck, redigerbar i Illustrator/Inkscape)
+  • 'Exportera tryckvektor (SVG + CMYK-PDF)' sparar redigerbara
+    tryckoriginal med lager & skärmärken i export-mappen
   • {tool_text}
 
 ETIKETTYPER:
@@ -611,8 +804,9 @@ class MainWindow(QMainWindow):
             SettingsModule.load_settings()
         )
         self.setWindowTitle("Pärmetikett Generator")
-        if APP_LOGOTYP_ICON.is_file():
-            self.setWindowIcon(QIcon(str(APP_LOGOTYP_ICON)))
+        app_qicon = _build_app_qicon()
+        if not app_qicon.isNull():
+            self.setWindowIcon(app_qicon)
         self.setMinimumSize(880, 620)
 
         # ── Lästa inställningar → widgetvärden sätts i panelerna ──
@@ -621,10 +815,20 @@ class MainWindow(QMainWindow):
             self._label_type = "rygg_tjock"
         self.logo_path: Optional[str] = self.saved.get("last_logo_path") or None
         self.prepared_logo = None
+        self.vector_logo = None
         self.logo_kind = ""
         if self.logo_path and Path(self.logo_path).is_file():
             self.prepared_logo = LabelModule.load_and_resize_logo(self.logo_path)
-            if not self.prepared_logo:
+            if self.prepared_logo:
+                sharp_init = LogoModule.load_sharp_print_logo(self.logo_path)
+                if sharp_init is not None:
+                    self.prepared_logo = sharp_init
+                self.vector_logo = LogoModule.load_vector_logo(self.logo_path)
+                self.logo_kind = (
+                    "vektor" if Path(self.logo_path).suffix.lower()
+                    in LogoModule.VECTOR_FORMATS else "bild"
+                )
+            else:
                 # v1.16.1 (HÅRD: fel aldrig tysta): sparad logotyp som
                 # inte kan läsas vid start LOGGAS med orsak — annars
                 # "försvinner" logotypen tyst efter uppdatering.
@@ -777,6 +981,11 @@ class MainWindow(QMainWindow):
         )
         act_shortcut.triggered.connect(self._create_desktop_shortcut)
 
+        act_vec_print = help_menu.addAction(
+            "🎨 Exportera tryckvektor (SVG + CMYK-PDF)"
+        )
+        act_vec_print.triggered.connect(self.export_print_vector_logo)
+
         # GUI-språk (#7) — live-översättning, ingen omstart behövs
         lang_menu = help_menu.addMenu("🌍 Språk / Language")
         self.act_lang_sv = QAction("Svenska", self)
@@ -831,10 +1040,17 @@ class MainWindow(QMainWindow):
         support = menu.addMenu("💖 Stöd Pärmetikett Generator…")
         self._fill_support_menu(support)
         menu.addSeparator()
+        vec_act = menu.addAction("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        vec_act.triggered.connect(self.export_print_vector_logo)
         check = menu.addAction("⬇️ Sök uppdatering nu")
         check.triggered.connect(self.check_updates_clicked)
         about = menu.addAction("ℹ️ Om Pärmetikett Generator")
         about.triggered.connect(self._show_about)
+        for act in menu.actions():
+            _decorate_action_icon(act)
+            if act.menu() is not None:
+                for sub in act.menu().actions():
+                    _decorate_action_icon(sub)
         menu.exec(self.mapToGlobal(pos))
 
     # ──────────────────────────────────────────────────────
@@ -921,6 +1137,10 @@ class MainWindow(QMainWindow):
             return
         pythonw = AutostartModule.resolve_pythonw()
         script = Path(__file__).resolve()
+        icon_clause = (
+            f"$lnk.IconLocation = '{APP_LOGOTYP_ICO.resolve()},0'; "
+            if APP_LOGOTYP_ICO.is_file() else ""
+        )
         ps_command = (
             "$ws = New-Object -ComObject WScript.Shell; "
             "$desktop = [Environment]::GetFolderPath('Desktop'); "
@@ -929,6 +1149,7 @@ class MainWindow(QMainWindow):
             f"$lnk.TargetPath = '{pythonw}'; "
             f"$lnk.Arguments = '\"{script}\"'; "
             f"$lnk.WorkingDirectory = '{APP_ROOT}'; "
+            f"{icon_clause}"
             "$lnk.Save()"
         )
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
@@ -966,17 +1187,21 @@ class MainWindow(QMainWindow):
         links = "\n".join(
             f"{text}: {url}" for text, url in SUPPORT_LINKS
         )
-        QMessageBox.about(
-            self,
-            "Om Pärmetikett Generator",
+        box = QMessageBox(self)
+        box.setWindowTitle("Om Pärmetikett Generator")
+        brand_pix = _brand_pixmap_hidpi(64)
+        if brand_pix is not None:
+            box.setIconPixmap(brand_pix)
+        box.setText(
             f"Pärmetikett Generator {version}\n"
             f"Qt6 (PySide6) · {get_copyright_notice()}\n\n"
-            "Appen är gratis och reklamfri. Du behöver inte donera,\n"
-            "skapa något konto eller teckna någon prenumeration.\n"
-            "Donationer är frivilliga och låser inte upp extra funktioner.\n\n"
+            "• Skarp vektorlogotyp (SVG + äkta CMYK-PDF för tryck)\n"
+            "• Appen är gratis och reklamfri — inga konton eller krav.\n"
+            "• Donationer är frivilliga och låser inte upp funktioner.\n\n"
             f"{links}\n\n"
-            f"Projekt: {GITHUB_PROJECT}",
+            f"Projekt: {GITHUB_PROJECT}"
         )
+        box.exec()
 
     # ──────────────────────────────────────────────────────
     # GENERATOR-FLIK (samma layout: vänsterpanel + etiketter)
@@ -996,17 +1221,13 @@ class MainWindow(QMainWindow):
         left_v.setContentsMargins(8, 8, 8, 8)
         left_v.setSpacing(6)
 
-        # ── Logotyp-header (v1.12.0: logotypen syns i appen) ──
-        logo_file = ASSETS_FOLDER / "app_logotyp_128.png"
-        if logo_file.is_file():
+        # ── Logotyp-header (v1.17.0: HiDPI-skarp logotyp i appen) ──
+        header_pix = _brand_pixmap_hidpi(44)
+        if header_pix is not None:
             header_row = QHBoxLayout()
             brand = QLabel()
-            brand.setPixmap(QPixmap(str(logo_file)).scaled(
-                40, 40,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ))
-            brand.setFixedSize(40, 40)
+            brand.setPixmap(header_pix)
+            brand.setFixedSize(44, 44)
             header_row.addWidget(brand)
             name = QLabel("Pärmetikett Generator")
             name.setObjectName("h1")
@@ -1077,6 +1298,13 @@ class MainWindow(QMainWindow):
         use_app = QPushButton("⭐ Använd appens logotyp (vektor)")
         use_app.clicked.connect(self.use_app_logo)
         logo_v.addWidget(use_app)
+        export_vec = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        export_vec.setToolTip(
+            "Sparar redigerbara vektororiginal för tryck (SVG med lager + "
+            "äkta CMYK-PDF med skärmärken) i export-mappen."
+        )
+        export_vec.clicked.connect(self.export_print_vector_logo)
+        logo_v.addWidget(export_vec)
         open_folder = QPushButton("📂 Öppna Logotyp-mappen")
         open_folder.clicked.connect(self.open_logo_folder)
         logo_v.addWidget(open_folder)
@@ -1377,8 +1605,14 @@ class MainWindow(QMainWindow):
 
     def _build_help_tab(self) -> None:
         layout = QVBoxLayout(self.help_tab)
-        # v1.16.4: diagnostikrapport — all supportinfo i EN fil
+        # v1.17.0: brand-banner + diagnostikrapport + tryckvektor-export
         diag_row = QHBoxLayout()
+        help_pix = _brand_pixmap_hidpi(36)
+        if help_pix is not None:
+            help_brand = QLabel()
+            help_brand.setPixmap(help_pix)
+            help_brand.setFixedSize(36, 36)
+            diag_row.addWidget(help_brand)
         diag_btn = QPushButton("📋 Skapa diagnostikrapport")
         diag_btn.setToolTip(
             "Samlar version, bibliotek, inställningar (utan känsliga "
@@ -1387,6 +1621,13 @@ class MainWindow(QMainWindow):
         )
         diag_btn.clicked.connect(self.create_diagnostic_report)
         diag_row.addWidget(diag_btn)
+        vec_help_btn = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        vec_help_btn.setToolTip(
+            "Exporterar redigerbara tryckvektorfiler (SVG + CMYK-PDF) "
+            "till export-mappen."
+        )
+        vec_help_btn.clicked.connect(self.export_print_vector_logo)
+        diag_row.addWidget(vec_help_btn)
         diag_row.addStretch(1)
         layout.addLayout(diag_row)
         help_view = QPlainTextEdit()
@@ -1730,10 +1971,12 @@ class MainWindow(QMainWindow):
     def _refresh_logo_label(self) -> None:
         if self.logo_path and self.prepared_logo:
             name = Path(self.logo_path).name
-            size = f"{self.prepared_logo.width}×{self.prepared_logo.height}"
-            self.logo_label.setText(
-                f"✓ {name}\n({size} px, {self.logo_kind or 'bild'})"
-            )
+            if self.vector_logo is not None:
+                mode_info = "äkta redigerbar vektor för tryck"
+            else:
+                size = f"{self.prepared_logo.width}×{self.prepared_logo.height}"
+                mode_info = f"{size} px, {self.logo_kind or '600 dpi bild'}"
+            self.logo_label.setText(f"✓ {name}\n({mode_info})")
             self.logo_label.setStyleSheet("color: green;")
         else:
             self.logo_label.setText("Ingen logotyp vald")
@@ -1743,15 +1986,20 @@ class MainWindow(QMainWindow):
         """Uppdaterar koppla-knappen + statusraden för Inkscape."""
         kopplad = LogoModule.get_preferred_inkscape()
         if kopplad:
-            self.inkscape_btn.setText("🔌 Koppla bort Inkscape")
+            raw_sv = "🔌 Koppla bort Inkscape"
+            self.inkscape_btn.setProperty("i18n_sv", raw_sv)
+            self.inkscape_btn.setText(raw_sv)
             self.inkscape_label.setText(f"✓ Inkscape kopplad: {kopplad}")
             self.inkscape_label.setStyleSheet("color: green;")
         else:
-            self.inkscape_btn.setText("🔗 Koppla Inkscape")
+            raw_sv = "🔗 Koppla Inkscape"
+            self.inkscape_btn.setProperty("i18n_sv", raw_sv)
+            self.inkscape_btn.setText(raw_sv)
             self.inkscape_label.setText(
                 "Inkscape ej kopplad (valfri — PyMuPDF används)"
             )
             self.inkscape_label.setStyleSheet("color: #7A8797;")
+        _apply_vector_icons(self)
 
     def toggle_inkscape_link(self) -> None:
         """Koppla ihop med Inkscape: auto-detektering först (PATH +
@@ -1804,7 +2052,7 @@ class MainWindow(QMainWindow):
 
     def _load_logo_from_path(self, filepath: str) -> bool:
         """Läser in vald logotypfil (v1.16.0: gemensam för rullgardin +
-        bläddra). Returnerar True vid lyckad inläsning."""
+        bläddra; v1.17.0: 600 dpi + äkta VectorLogo för tryck)."""
         prepared = LabelModule.load_and_resize_logo(filepath)
         if not prepared:
             orsak = LogoModule.last_logo_error() or (
@@ -1821,8 +2069,12 @@ class MainWindow(QMainWindow):
                 f"ORSAK: {orsak}",
             )
             return False
+        sharp = LogoModule.load_sharp_print_logo(filepath)
+        if sharp is not None:
+            prepared = sharp
         self.logo_path = filepath
         self.prepared_logo = prepared
+        self.vector_logo = LogoModule.load_vector_logo(filepath)
         self.logo_kind = (
             "vektor" if Path(filepath).suffix.lower()
             in LogoModule.VECTOR_FORMATS else "bild"
@@ -1836,12 +2088,15 @@ class MainWindow(QMainWindow):
     )
 
     def _refresh_logo_combo(self) -> None:
-        """Fyller logotyp-rullgardinen med filerna i Logotyp-mappen
-        (alfabetisk). Vald logotyp hålls markerad även om den ligger
-        utanför mappen."""
+        """Fyller logotyp-rullgardinen med appens vektorlogotyp + filerna
+        i Logotyp-mappen (alfabetisk). Vald logotyp hålls markerad."""
         self.logo_combo.blockSignals(True)
         self.logo_combo.clear()
         self.logo_combo.addItem("— välj logotyp —", "")
+        if APP_LOGOTYP_SVG.is_file():
+            self.logo_combo.addItem(
+                tr_text("⭐ Appens logotyp (vektor)"), str(APP_LOGOTYP_SVG)
+            )
         entries: List[Tuple[str, str]] = []
         try:
             DEFAULT_LOGO_FOLDER.mkdir(parents=True, exist_ok=True)
@@ -1852,8 +2107,10 @@ class MainWindow(QMainWindow):
                     entries.append((fil.name.lower(), str(fil)))
         except OSError:
             pass
-        if self.logo_path and not any(
-            path == self.logo_path for _n, path in entries
+        if (
+            self.logo_path
+            and self.logo_path != str(APP_LOGOTYP_SVG)
+            and not any(path == self.logo_path for _n, path in entries)
         ):
             entries.append(("★ vald logotyp", self.logo_path))
         for _sortnamn, path in sorted(entries):
@@ -1888,36 +2145,57 @@ class MainWindow(QMainWindow):
         self.save_settings()
 
     def use_app_logo(self) -> None:
+        BrandModule.ensure_local_brand(ASSETS_FOLDER)
         if not APP_LOGOTYP_SVG.is_file():
             QMessageBox.critical(
                 self, "Saknas", f"Appens logotyp finns inte: {APP_LOGOTYP_SVG}"
             )
             return
-        prepared = LabelModule.load_and_resize_logo(str(APP_LOGOTYP_SVG))
-        if not prepared:
+        if not self._load_logo_from_path(str(APP_LOGOTYP_SVG)):
+            return
+        LoggModule.logg.log_app("Appens vektorlogotyp vald", kategori="LOGO")
+        self._refresh_logo_label()
+        self._refresh_logo_combo()
+        self.save_settings()
+
+    def export_print_vector_logo(self) -> None:
+        """Exporterar redigerbara vektororiginal för tryck (SVG + CMYK-PDF)."""
+        export_dir = LabelModule.get_export_folder()
+        files = BrandModule.export_print_vector_package(
+            export_dir, ASSETS_FOLDER
+        )
+        if not files:
             LoggModule.logg.log_error(
-                "LOGO_LOAD",
-                "Appens logotyp kunde inte läsas: "
-                + (LogoModule.last_logo_error() or "okänd orsak"),
+                "LOGO_EXPORT", "Kunde inte exportera tryckvektorfiler."
             )
-            QMessageBox.critical(
-                self, "Logotypen kunde inte läsas",
-                "Appens logotyp kunde inte läsas — se Loggar-fliken.",
+            QMessageBox.warning(
+                self, "Export misslyckades",
+                "Tryckvektorfilerna kunde inte skapas — se Loggar-fliken.",
             )
             return
-        self.logo_path = str(APP_LOGOTYP_SVG)
-        self.prepared_logo = prepared
-        self.logo_kind = "vektor"
-        LoggModule.logg.resolve_error("LOGO_LOAD")
-        LoggModule.logg.log_app("Appens logotyp vald")
-        self._refresh_logo_label()
-        self.save_settings()
+        LoggModule.logg.resolve_error("LOGO_EXPORT")
+        names = "\n".join(f"• {f.name}" for f in files)
+        LoggModule.logg.log_app(
+            "Tryckvektor exporterad: " + ", ".join(f.name for f in files),
+            kategori="LOGO",
+        )
+        self._open_folder_in_os(export_dir)
+        QMessageBox.information(
+            self, "Tryckvektor exporterad ✅",
+            "Redigerbara vektorfiler för tryck sparades i Export-mappen:\n\n"
+            f"{names}\n\n"
+            "• SVG-filerna har separata lager (symbol, ordmärke, skärmärken)\n"
+            "• PDF-filen är i äkta CMYK med redigerbara vektorbanor\n"
+            "Öppna direkt i Inkscape, Adobe Illustrator eller Affinity!",
+        )
 
     def clear_logo(self) -> None:
         self.logo_path = None
         self.prepared_logo = None
+        self.vector_logo = None
         self.logo_kind = ""
         self._refresh_logo_label()
+        self._refresh_logo_combo()
         self.save_settings()
 
     def open_logo_folder(self) -> None:
@@ -2048,6 +2326,7 @@ class MainWindow(QMainWindow):
             else:
                 self._draw_spine_labels(c, texts)
             c.save()
+            LogoModule.finalize_vector_canvas(c, out_path)
         except Exception as exc:
             LoggModule.logg.log_error("PDF_CREATE", str(exc))
             QMessageBox.critical(
@@ -2079,6 +2358,7 @@ class MainWindow(QMainWindow):
                     else:
                         self._draw_spine_labels(row_canvas, [row_text])
                     row_canvas.save()
+                    LogoModule.finalize_vector_canvas(row_canvas, row_path)
                     created_rows += 1
                 except Exception as row_exc:
                     LoggModule.logg.log_error(
@@ -2157,6 +2437,7 @@ class MainWindow(QMainWindow):
                 ),
                 corner_marks=self.corner_marks_check.isChecked(),
                 logo_contrast=self.logo_contrast_check.isChecked(),
+                vector_logo=self.vector_logo,
             )
 
     def _draw_index_labels(self, c, texts: List[str]) -> None:
@@ -2166,9 +2447,10 @@ class MainWindow(QMainWindow):
         spacing = 2 * mm
         height = 18 * mm
         label_width = A4_WIDTH - 2 * PDF_SIDE_MARGIN
-        if self.prepared_logo:
+        if self.prepared_logo or self.vector_logo:
             margin_top += LabelModule.draw_logo_on_page(
-                c, self.prepared_logo, "index"
+                c, self.prepared_logo, "index",
+                vector_logo=self.vector_logo,
             ) + 5 * mm
         if self.cut_lines_check.isChecked():
             c.saveState()
@@ -2220,6 +2502,8 @@ class MainWindow(QMainWindow):
             ArkivindexModule.draw_arkivindex_pdf(
                 out_path, entries,
                 subtitle=f"Pärmetikett Generator {get_copyright_year()}",
+                logo_image=self.prepared_logo,
+                vector_logo=self.vector_logo,
             )
         except Exception as exc:
             LoggModule.logg.log_error("ARKIVINDEX_CREATE", str(exc))
@@ -2293,6 +2577,7 @@ class MainWindow(QMainWindow):
             c = canvas.Canvas(str(out_path), pagesize=A4, pageCompression=1)
             self._draw_verifikat_labels(c, texts, width, height)
             c.save()
+            LogoModule.finalize_vector_canvas(c, out_path)
         except Exception as exc:
             LoggModule.logg.log_error("VERIFIKAT_CREATE", str(exc))
             if show_message:
@@ -2301,11 +2586,13 @@ class MainWindow(QMainWindow):
                     f"Verifikat kunde inte skapas:\n{exc}\n\nSe Loggar-fliken."
                 )
             return None
-        # v1.16.0: skapar-verifiering — vald logotyp MÅSTE synas i
-        # PDF:en (HÅRD: fel aldrig tysta). Saknas den varnas användaren.
-        if self.prepared_logo is not None and not LogoModule.pdf_has_embedded_images(
-            out_path
-        ):
+        # v1.16.0 / v1.17.0: skapar-verifiering — vald logotyp MÅSTE synas i
+        # PDF:en (antingen som rasterbild ELLER som äkta vektorbanor/Form).
+        logo_ok = (
+            LogoModule.pdf_has_embedded_images(out_path)
+            or LogoModule.pdf_has_vector_logo(out_path)
+        )
+        if self.prepared_logo is not None and not logo_ok:
             LoggModule.logg.log_error(
                 "LOGO_DRAW",
                 f"Logotyp saknas i skapad {out_path.name} trots vald "
@@ -2363,7 +2650,10 @@ class MainWindow(QMainWindow):
         if self.prepared_logo is not None:
             saknar = [
                 p.name for _c, p in created
-                if not LogoModule.pdf_has_embedded_images(p)
+                if not (
+                    LogoModule.pdf_has_embedded_images(p)
+                    or LogoModule.pdf_has_vector_logo(p)
+                )
             ]
             if saknar:
                 LoggModule.logg.log_error(
@@ -2420,6 +2710,7 @@ class MainWindow(QMainWindow):
                 ),
                 corner_marks=corner_marks,
                 logo_contrast=logo_contrast,
+                vector_logo=self.vector_logo,
             )
 
         def cut_lines(cols, rows) -> None:
@@ -2784,9 +3075,11 @@ class MainWindow(QMainWindow):
 def main() -> None:
     """Startar Pärmetikett Generator (Qt6)."""
     global CURRENT_LANGUAGE
-    # RENT REPO (v1.10.2): brandfiler (SVG + ikoner) skapas lokalt vid
-    # behov — skriver ALDRIG över befintliga filer.
+    # RENT REPO (v1.10.2 / v1.17.0): brandfiler (SVG + tryck-CMYK + ikoner +
+    # .ico) samt UI-vektorikoner skapas lokalt om de saknas — skriver
+    # ALDRIG över användarredigerade filer.
     BrandModule.ensure_local_brand(ASSETS_FOLDER)
+    IkonerModule.ensure_local_icons(ICONS_FOLDER)
     LabelModule.register_preferred_bold_font()
     # HÅRD regel (fel aldrig tysta): logotypfel vid PDF-ritning →
     # Loggar-fliken (kategori LOGO_DRAW) i stället för bara konsolen.
@@ -2797,6 +3090,8 @@ def main() -> None:
     SettingsModule.diagnose_settings()
     saved = SettingsModule.load_settings()
     CURRENT_LANGUAGE = str(saved.get("gui_language", "sv")) or "sv"
+    # Windows aktivitetsfält: visa appens egen skarpa ikon (ej pythonw)
+    SkarmModule.set_windows_app_id()
     # §11 skärpa (v1.15.0): skala 1:1 mot skärmens DPI (ingen avrundning
     # till heltal) — skarpare text/kolumner på 125/150 %-skärmar.
     QApplication.setHighDpiScaleFactorRoundingPolicy(
@@ -2805,8 +3100,9 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setApplicationName("Pärmetikett Generator")
     app.setStyleSheet(build_qss())
-    if APP_LOGOTYP_ICON.is_file():
-        app.setWindowIcon(QIcon(str(APP_LOGOTYP_ICON)))
+    app_qicon = _build_app_qicon()
+    if not app_qicon.isNull():
+        app.setWindowIcon(app_qicon)
     if sys.platform.startswith("win"):
         app.setFont(QFont("Segoe UI", 10))
     window = MainWindow(saved)

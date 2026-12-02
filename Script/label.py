@@ -436,12 +436,14 @@ def draw_logo_on_page(
     canvas: Canvas,
     image: Optional[Image.Image],
     label_type: str = "index",
+    vector_logo: Optional[Any] = None,
 ) -> float:
-    """Ritar logotypen centrerad högst upp på A4-sidan.
+    """Ritar logotypen centrerad högst upp på A4-sidan (vektor i första hand).
 
     Returnerar höjden som logotyp + toppmargin tar i anspråk (pt).
     """
-    if not image or image.width == 0:
+    source = vector_logo if vector_logo is not None else image
+    if not source or getattr(source, "width", 0) == 0:
         return 0.0
     try:
         page_width, page_height = canvas._pagesize
@@ -453,20 +455,27 @@ def draw_logo_on_page(
     width_pt = min(LOGO_MAX_WIDTH_MM, page_width - 2 * top_gap)
     if width_pt <= 0:
         return 0.0
-    height_pt = width_pt * image.height / image.width
+    height_pt = width_pt * source.height / source.width
     if height_pt > page_height - 2 * top_gap:
         height_pt = page_height - 2 * top_gap
-        width_pt = height_pt * image.width / image.height
+        width_pt = height_pt * source.width / source.height
 
     x, y = compute_centered_logo_position(
         width_pt, height_pt, 0.0, 0.0, page_width, page_height,
         min_top_margin=top_gap, align_top=True,
     )
     try:
-        canvas.drawImage(
-            ImageReader(image), x, y, width_pt, height_pt, mask="auto"
-        )
-        return height_pt + top_gap
+        drawn = False
+        if vector_logo is not None:
+            drawn = LogoModule.draw_vector_logo_on_canvas(
+                canvas, vector_logo, x, y, width_pt, height_pt
+            )
+        if not drawn and image is not None:
+            canvas.drawImage(
+                ImageReader(image), x, y, width_pt, height_pt, mask="auto"
+            )
+            drawn = True
+        return (height_pt + top_gap) if drawn else 0.0
     except Exception as exc:
         try:
             from Script import loggar as _log
@@ -594,6 +603,7 @@ def draw_single_label(
     corner_marks: bool = False,
     logo_contrast: bool = False,
     fill_text: bool = False,
+    vector_logo: Optional[Any] = None,
 ) -> None:
     """Ritar en etikett med ram, valfri logotyp och autoanpassad text.
 
@@ -649,12 +659,16 @@ def draw_single_label(
         except (TypeError, ValueError):
             barcode_band = 0.0
 
-    # Logotyp (centrerad, med minsta avstånd till övre kanten)
+    # Logotyp (centrerad, med minsta avstånd till övre kanten; äkta
+    # redigerbar vektor i första hand när vector_logo finns, v1.17.0)
     logo_w = logo_h = 0.0
     y_text_top = height - settings.text_top_margin
-    if prepared_logo_image:
+    logo_metric_src = (
+        vector_logo if vector_logo is not None else prepared_logo_image
+    )
+    if logo_metric_src is not None:
         logo_w, logo_h = _calculate_optimal_logo_size(
-            prepared_logo_image, width, height,
+            logo_metric_src, width, height,
             text_line_count, font_size, settings,
         )
         if logo_w > 0 and logo_h > 0:
@@ -670,17 +684,15 @@ def draw_single_label(
                 )
                 # Automatisk logotypkontrast (#16): mörk logotyp får en
                 # vit, rundad baksida så den förblir tydlig.
-                # v1.15.7: klassificering på ENBART opaka pixlar
-                # (estimate_logo_shade) — gamla mean-luminans-mot-vitt
-                # felklassade tunna svarta textlogotyper (täckning < ~7 %)
-                # som "vit logotyp" → mörkt band → svart text osynlig
-                # (användar-rapport: "storleken är bra men färgen på
-                # fonten ska vara 100% svart").
-                skugga = LogoModule.estimate_logo_shade(prepared_logo_image)
+                # v1.15.7: klassificering på ENBART opaka pixlar.
+                skugga = (
+                    getattr(vector_logo, "shade", None)
+                    if vector_logo is not None else None
+                )
+                if skugga is None and prepared_logo_image is not None:
+                    skugga = LogoModule.estimate_logo_shade(prepared_logo_image)
                 if skugga == "light":
-                    # Äkta VIT logotyp (nästan alla opaka pixlar ljusa)
-                    # på vit etikett blir osynlig — mörk baksida bakom,
-                    # ALLTID (oberoende av kryssrutan, v1.15.4).
+                    canvas.saveState()
                     canvas.setFillColor(LABEL_BACKING_DARK)
                     canvas.setStrokeColor(LABEL_BACKING_DARK)
                     canvas.roundRect(
@@ -690,10 +702,9 @@ def draw_single_label(
                         logo_h + 2 * LOGO_CONTRAST_PAD,
                         radius=2.0, stroke=1, fill=1,
                     )
+                    canvas.restoreState()
                 elif logo_contrast and skugga == "dark":
-                    # Mörk logotyp (t.ex. svart text på transparent bg) —
-                    # vit baksida om kryssrutan är på (HÅRD: svart text
-                    # på vit etikett syns ÄN utan baksida).
+                    canvas.saveState()
                     canvas.setFillColor(colors.white)
                     canvas.setStrokeColor(colors.white)
                     canvas.roundRect(
@@ -703,11 +714,21 @@ def draw_single_label(
                         logo_h + 2 * LOGO_CONTRAST_PAD,
                         radius=2.0, stroke=1, fill=1,
                     )
-                canvas.drawImage(
-                    ImageReader(prepared_logo_image),
-                    x_logo, y_logo, logo_w, logo_h, mask="auto",
-                )
-                y_text_top = y_logo - settings.logo_text_spacing
+                    canvas.restoreState()
+
+                drawn_vec = False
+                if vector_logo is not None:
+                    drawn_vec = LogoModule.draw_vector_logo_on_canvas(
+                        canvas, vector_logo, x_logo, y_logo, logo_w, logo_h
+                    )
+                if not drawn_vec and prepared_logo_image is not None:
+                    canvas.drawImage(
+                        ImageReader(prepared_logo_image),
+                        x_logo, y_logo, logo_w, logo_h, mask="auto",
+                    )
+                    drawn_vec = True
+                if drawn_vec:
+                    y_text_top = y_logo - settings.logo_text_spacing
             except Exception as exc:
                 print(f"[Etikett] Logotypfel: {exc}")
                 if _logo_error_sink is not None:

@@ -148,6 +148,19 @@ def configure_fonts(root: object) -> None:
         pass
 
 
+def set_windows_app_id(app_id: str = "Tokke2.ParmetikettGenerator.1") -> bool:
+    """Sätter AppUserModelID på Windows så aktivitetsfältet visar appens
+    egen skarpa ikon i stället för pythonw.exe:s generiska ikon (v1.17.0)."""
+    if not sys.platform.startswith("win"):
+        return False
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        return True
+    except Exception:
+        return False
+
+
 __all__ = [
     "TASKBAR_RESERVE",
     "EDGE_MARGIN",
@@ -155,6 +168,7 @@ __all__ = [
     "PREFERRED_RATIO",
     "MAX_WIDTH",
     "enable_dpi_awareness",
+    "set_windows_app_id",
     "ensure_no_console_streams",
     "parse_geometry",
     "compute_start_geometry",

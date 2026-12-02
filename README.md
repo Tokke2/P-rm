@@ -6,6 +6,39 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.17.0 — Ny skarp logotyp v2 överallt + äkta redigerbar tryckvektor + nya vektorikoner
+
+* **Bättre, skarpare logotyp v2 — används överallt (`Script/appbrand.py`)**:
+  * Helt ny nordisk gaffelpärm-vektorlogotyp i solida trycklager (`#1E3A5F`
+    + `#F6A03C`, med klotfals, vit etikettficka med klippmärken & streckkod,
+    metallskott grepphål och registerflikar) — fixar även MuPDF:s
+    gradient-bugg där gamla v1-ryggen blev svart.
+  * **Multi-size skarpa ikoner (16–512 px, 3× supersamplade) + äkta
+    Windows `.ico`** (`assets/app_logotyp.ico`) + `AppUserModelID` så
+    Windows aktivitetsfält, skrivbordsgenväg (`.lnk`), systemfält (tray),
+    Generator-header (HiDPI), Hjälp-flik, Om-dialog, logotyprullgardin
+    och **Arkivindex (A4)** visar den skarpa logotypen överallt.
+  * Oförändrad äldre v1-logotyp uppgraderas automatiskt till v2 vid start,
+    medan användarens egna/redigerade filer i `assets/` **aldrig** skrivs
+    över (§5b; `assets` skyddas nu även i `updater.SKIP_DIRS`).
+* **Äkta redigerbar vektor för tryck (`Script/logotyp.py`, `Script/label.py`)**:
+  * **SVG- & PDF-logotyper ritas nu som ÄKTA VEKTORBANOR** (Bezier-kurvor /
+    förlustfria PDF Form XObjects, 0 raster-bitmappar) direkt i utskrifts-
+    PDF:erna för ryggetiketter, index, verifikat och arkivindex — oändlig
+    tryckskärpa och direkt redigerbart i Inkscape, Adobe Illustrator och
+    Affinity Designer! (Rasterlogotyper renderas i 600 dpi, 3× supersamplade;
+    SVG-gradienter löses ut i minnet så de aldrig blir svarta.)
+  * Ny knapp **🎨 Exportera tryckvektor (SVG + CMYK-PDF)** exporterar
+    `parm_logotyp_symbol_vektor.svg`, `parm_logotyp_tryck_redigerbar.svg`
+    (med namngivna lager & skärmärken) samt `parm_logotyp_tryck_cmyk.pdf`
+    (äkta CMYK-färgrymd i vektor) direkt till `export/`.
+* **Nya bättre duotone-vektorikoner (`Script/ikoner.py`)**:
+  * 26 skräddarsydda 24×24 SVG-vektorikoner i appens palett (`#1E3A5F` +
+    `#F6A03C`, plus högkontrastvariant på orangea `#accent`-knappar),
+    renderade i 1× + 2× HiDPI på alla flikar, knappar, menyer, högerklicks-
+    meny, systemfältsmeny och sökfält (lokala `.svg` i `assets/ikoner/`).
+* Tester: 14 nya — **310 st totalt**
+
 ### v1.16.4 — Diagnostikrapport + arkiv-checksumma (sha256-manifest)
 
 * **📋 Skapa diagnostikrapport** (Hjälp-fliken): samlar version,

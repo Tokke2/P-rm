@@ -43,7 +43,7 @@ BACKUP_DIR = APP_ROOT / "Uppdatering_backup"
 # Kataloger/filer som ALDRIG rörs av uppdateraren (användardata/runtime).
 SKIP_DIRS = {
     "__pycache__", ".git", ".venv", "venv",
-    "Loggar", "Logotyp", "Profiler", "export",
+    "Loggar", "Logotyp", "Profiler", "export", "assets",
     "Uppdatering_backup",
 }
 SKIP_FILES = {"settings.json", "settings.json.bak", "settings.json.tmp"}

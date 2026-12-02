@@ -5,10 +5,37 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.30 — Sammanslagen & uppdaterad
+  Specifikation v7.31 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.31 — ÄNDRINGAR (2026-12-02, v1.17.0 — skarp logotyp v2 + tryckvektor + nya ikoner)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "Bättre logotyp (skarpare) som används överallt,
+    även vector för tryck som är redigeringsbar + nya bättre ikoner".
+  · Script/appbrand.py v2: ny gaffelpärm-vektorlogotyp i solida namngivna
+    <g id="...">-lager (fixar MuPDF-buggen där <linearGradient> blev svart);
+    horisontellt tryckoriginal app_logotyp_tryck.svg (med skärmärken &
+    ordmärke) + äkta CMYK-vektor-PDF app_logotyp_tryck.pdf (write_print_vector_pdf)
+    + export_print_vector_package() → export/; multi-size PNG (512..16 px,
+    3× supersampling) + äkta Windows app_logotyp.ico (16–256 px). Smart
+    uppgradering av oförändrad v1-hash, skriver ALDRIG över egna filer (§5b).
+  · Script/logotyp.py + Script/label.py + Script/arkivindex.py (§4 bakåtkomp.):
+    PRINT_DPI=600, load_sharp_print_logo(), _prepare_svg_bytes_for_mupdf()
+    (gradient-stop-upplösning i minnet), VectorLogo + load_vector_logo() +
+    draw_vector_logo_on_canvas() + finalize_vector_canvas() + pdf_has_vector_logo().
+    SVG/PDF-logotyper ritas som ÄKTA redigerbara vektorbanor / PDF Form
+    XObjects i rygg-, index-, verifikat- och arkivindex-PDF:er.
+  · NY Script/ikoner.py: 26 duotone 24×24 SVG-vektorikoner (#1E3A5F +
+    #F6A03C + on_accent-variant), lokalt redigerbara i assets/ikoner/*.svg,
+    1x+2x HiDPI-cachad rendering i hela folder.py (flikar, knappar, menyer,
+    högerklick, tray, sökfält).
+  · Script/skarm.py: set_windows_app_id() för skarp aktivitetsfältsikon;
+    folder.py: IconLocation (.ico) på skrivbordsgenväg, HiDPI-header,
+    logotyp i rullgardinen + Om-dialog + Hjälp-banner + Arkivindex;
+    Script/updater.py: "assets" tillagd i SKIP_DIRS (§5b).
+  · Tester: 14 nya (tests/test_vektor_logotyp_ikoner.py) — 310 totalt.
+-->
   v7.30 — ÄNDRINGAR (2026-12-02, v1.16.4 — diagnostikrapport + arkiv-checksumma)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARVAL: "2, 3" ur rekommendationslistan (diagnostikrapport +

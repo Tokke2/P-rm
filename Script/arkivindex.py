@@ -8,11 +8,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
+
+try:
+    from Script import logotyp as _LogoModule
+except ImportError:
+    import logotyp as _LogoModule  # type: ignore[no-redef]
 
 DEFAULT_PREFIX = "A"
 DEFAULT_PER_SHELF = 12
@@ -72,8 +78,10 @@ def draw_arkivindex_pdf(
     title: str = "Arkivindex",
     subtitle: str = "",
     rows_per_page: int = 34,
+    logo_image: Optional[Any] = None,
+    vector_logo: Optional[Any] = None,
 ) -> Path:
-    """Ritar arkivindexet som A4-PDF (tabell: Platskod | Pärm)."""
+    """Ritar arkivindexet som A4-PDF (tabell: Platskod | Pärm + valfri logotyp)."""
     if rows_per_page < 1:
         raise ValueError("rows_per_page måste vara >= 1.")
 
@@ -88,8 +96,38 @@ def draw_arkivindex_pdf(
     canvas = Canvas(str(path), pagesize=A4, pageCompression=1)
     created = datetime.now().strftime("%Y-%m-%d %H:%M")
 
+    logo_src = vector_logo if vector_logo is not None else logo_image
+
     for page_start in range(0, max(1, len(entries)), rows_per_page):
         chunk = entries[page_start:page_start + rows_per_page]
+
+        # Valfri logotyp i sidhuvudets övre högra hörn (vektor i första hand)
+        logo_reserved_w = 0.0
+        if logo_src is not None and getattr(logo_src, "width", 0) > 0:
+            max_lw, max_lh = 32 * mm, 12 * mm
+            aspect = logo_src.height / logo_src.width
+            lw = max_lw
+            lh = lw * aspect
+            if lh > max_lh:
+                lh = max_lh
+                lw = lh / max(aspect, 1e-6)
+            lx = page_width - side_margin - lw
+            ly = page_height - top_margin - 2 * mm
+            drawn_l = False
+            if vector_logo is not None:
+                drawn_l = _LogoModule.draw_vector_logo_on_canvas(
+                    canvas, vector_logo, lx, ly, lw, lh
+                )
+            if not drawn_l and logo_image is not None:
+                try:
+                    canvas.drawImage(
+                        ImageReader(logo_image), lx, ly, lw, lh, mask="auto"
+                    )
+                    drawn_l = True
+                except Exception:
+                    pass
+            if drawn_l:
+                logo_reserved_w = lw + 4 * mm
 
         # Sidhuvud
         canvas.setFont("Helvetica-Bold", 16)
@@ -105,7 +143,8 @@ def draw_arkivindex_pdf(
                 f"{max(1, -(-len(entries) // rows_per_page))}"
             )
             canvas.drawRightString(
-                page_width - side_margin, page_height - top_margin - 5 * mm,
+                page_width - side_margin - logo_reserved_w,
+                page_height - top_margin - 5 * mm,
                 page_info,
             )
 
@@ -135,6 +174,7 @@ def draw_arkivindex_pdf(
         canvas.showPage()
 
     canvas.save()
+    _LogoModule.finalize_vector_canvas(canvas, path)
     return path
 
 

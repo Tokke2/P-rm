@@ -19,11 +19,14 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import traceback
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -33,6 +36,7 @@ from PIL import Image
 # === KONSTANTER ===
 LOGO_MAX_WIDTH_MM = 50          # mm
 DPI = 300
+PRINT_DPI = 600                 # v1.17.0: 600 dpi för knivskarpt tryck
 MM_TO_PIXELS = DPI / 25.4
 SVG_EXPORT_DPI_FACTOR = 3.0     # 3x överupplösning → skarpare
                                 # nersampling/utskrift (v1.15.0 §11)
@@ -319,6 +323,67 @@ def _load_converted_png(path: str, target_px: int) -> Optional[Image.Image]:
         return None
 
 
+def _prepare_svg_bytes_for_mupdf(svg_bytes: bytes) -> Tuple[bytes, bool]:
+    """Ersätter url(#gradId) med gradientens stop-color i minnet (v1.17.0).
+
+    MuPDF saknar stöd för SVG <linearGradient>/<radialGradient> och ritar
+    annars fill="url(#...)" som kolsvart (#000000). Filen på disk rörs
+    ALDRIG — endast minnesströmmen till MuPDF får representativ stop-färg.
+    Returnerar (bytes, ändrades).
+    """
+    if b"url(#" not in svg_bytes.lower():
+        return svg_bytes, False
+    try:
+        root = ET.fromstring(svg_bytes)
+        grad_colors: Dict[str, str] = {}
+        grad_hrefs: Dict[str, str] = {}
+        for elem in root.iter():
+            local = elem.tag.split("}")[-1]
+            if local not in ("linearGradient", "radialGradient"):
+                continue
+            gid = elem.attrib.get("id", "").strip()
+            if not gid:
+                continue
+            for attr_k, attr_v in elem.attrib.items():
+                if attr_k.endswith("href") and attr_v.startswith("#"):
+                    grad_hrefs[gid] = attr_v[1:].strip()
+            stops: List[str] = []
+            for child in elem:
+                if child.tag.split("}")[-1] != "stop":
+                    continue
+                sc = child.attrib.get("stop-color", "").strip()
+                if not sc and "style" in child.attrib:
+                    m = re.search(
+                        r"stop-color\s*:\s*([^;]+)", child.attrib["style"]
+                    )
+                    if m:
+                        sc = m.group(1).strip()
+                if sc and sc.lower() != "none":
+                    stops.append(sc)
+            if stops:
+                grad_colors[gid] = stops[len(stops) // 2]
+
+        for gid, ref in list(grad_hrefs.items()):
+            if gid not in grad_colors and ref in grad_colors:
+                grad_colors[gid] = grad_colors[ref]
+
+        if not grad_colors:
+            return svg_bytes, False
+
+        text = svg_bytes.decode("utf-8", errors="replace")
+
+        def _repl(match: re.Match[str]) -> str:
+            ref_id = match.group(1).strip()
+            return grad_colors.get(ref_id, match.group(0))
+
+        patched = re.sub(r"url\(\s*#([^)\s'\"]+)\s*\)", _repl, text)
+        if patched == text:
+            return svg_bytes, False
+        return patched.encode("utf-8"), True
+    except Exception:
+        return svg_bytes, False
+
+
 def _render_with_pymupdf(
     source: Path,
     output_path: str,
@@ -330,20 +395,34 @@ def _render_with_pymupdf(
     mod = _pymupdf_module()
     if mod is None:
         return False
+    tmp_svg: Optional[str] = None
     try:
         if svg:
+            raw_bytes = source.read_bytes()
+            patched_bytes, was_patched = _prepare_svg_bytes_for_mupdf(raw_bytes)
+            open_target = str(source)
+            if was_patched:
+                handle = tempfile.NamedTemporaryFile(
+                    delete=False, suffix=".svg"
+                )
+                handle.write(patched_bytes)
+                handle.close()
+                tmp_svg = handle.name
+                open_target = tmp_svg
             try:
                 # Öppna via filsökväg — stream-öppning kan ge fel
                 # sidhöjd (aspektförvrängning) i vissa MuPDF-versioner.
-                doc = mod.open(str(source))
+                doc = mod.open(open_target)
             except Exception:
-                doc = mod.open(stream=source.read_bytes(), filetype="svg")
+                doc = mod.open(stream=patched_bytes, filetype="svg")
             pdf_bytes = doc.convert_to_pdf()
+            doc.close()
             doc = mod.open(stream=pdf_bytes, filetype="pdf")
         else:
             doc = mod.open(str(source))
 
         if doc.page_count < 1:
+            doc.close()
             return False
         page = doc.load_page(0)
         page_width = page.rect.width or 1.0
@@ -357,6 +436,8 @@ def _render_with_pymupdf(
     except Exception as exc:
         print(f"[PyMuPDF] Konvertering misslyckades: {exc}")
         return False
+    finally:
+        _remove(tmp_svg)
 
 
 def _inkscape_export(
@@ -865,6 +946,422 @@ def pdf_has_embedded_images(pdf_path: str) -> bool:
         return True
 
 
+# ──────────────────────────────────────────────────────────
+# SKARP TRYCK- & VEKTORLOGOTYP (v1.17.0 — redigerbar i PDF)
+# ──────────────────────────────────────────────────────────
+
+@dataclass
+class VectorLogo:
+    """Äkta vektorlogotyp (SVG/PDF) redo att ritas som vektorbanor i PDF."""
+
+    source_path: str
+    pdf_bytes: bytes
+    crop_x0: float
+    crop_y0: float
+    crop_width: float
+    crop_height: float
+    page_height: float
+    drawings: List[Dict[str, Any]]
+    can_replay_native_paths: bool
+    shade: Optional[str] = None
+
+    @property
+    def width(self) -> float:
+        return self.crop_width
+
+    @property
+    def height(self) -> float:
+        return self.crop_height
+
+
+def load_sharp_print_logo(
+    filepath: str,
+    max_width_mm: float = 57.0,
+    dpi: int = PRINT_DPI,
+) -> Optional[Image.Image]:
+    """Läser in logotyp i 600 dpi (3× supersamplad) för knivskarpt tryck."""
+    return load_and_resize_logo(filepath, max_width_mm=max_width_mm, dpi=dpi)
+
+
+def _compute_vector_crop_box(page: Any) -> Tuple[float, float, float, float]:
+    """Hittar tajt innehålls-bbox på vektorsida (beskär tomma marginaler)."""
+    pr = page.rect
+    pw, ph = float(pr.width or 1.0), float(pr.height or 1.0)
+    xs: List[float] = []
+    ys: List[float] = []
+
+    for d in page.get_drawings():
+        r = d.get("rect")
+        if r is None:
+            continue
+        # Hoppa över en helsides-vit bakgrundsruta om sidan har fler objekt
+        if (
+            d.get("fill") == (1.0, 1.0, 1.0)
+            and d.get("color") is None
+            and abs(r.width - pw) < 1.5
+            and abs(r.height - ph) < 1.5
+        ):
+            continue
+        xs.extend((float(r.x0), float(r.x1)))
+        ys.extend((float(r.y0), float(r.y1)))
+
+    for blk in page.get_text("blocks"):
+        if len(blk) >= 5 and str(blk[4]).strip():
+            xs.extend((float(blk[0]), float(blk[2])))
+            ys.extend((float(blk[1]), float(blk[3])))
+
+    for img_info in page.get_images(full=True):
+        for ir in page.get_image_rects(img_info[0]):
+            xs.extend((float(ir.x0), float(ir.x1)))
+            ys.extend((float(ir.y0), float(ir.y1)))
+
+    if not xs or not ys:
+        return 0.0, 0.0, pw, ph
+
+    x0 = max(0.0, min(xs))
+    y0 = max(0.0, min(ys))
+    x1 = min(pw, max(xs))
+    y1 = min(ph, max(ys))
+    cw, ch = x1 - x0, y1 - y0
+    if cw < pw * 0.05 or ch < ph * 0.02:
+        return 0.0, 0.0, pw, ph
+
+    pad_x = min(cw * 0.015, 2.0)
+    pad_y = min(ch * 0.015, 2.0)
+    x0 = max(0.0, x0 - pad_x)
+    y0 = max(0.0, y0 - pad_y)
+    x1 = min(pw, x1 + pad_x)
+    y1 = min(ph, y1 + pad_y)
+    return x0, y0, max(1.0, x1 - x0), max(1.0, y1 - y0)
+
+
+def load_vector_logo(filepath: str) -> Optional[VectorLogo]:
+    """Laddar SVG/PDF som äkta redigerbar VectorLogo (utan rasterisering).
+
+    Returnerar None för rasterbilder eller om vektorkonvertering ej kan
+    ske (då används den 600 dpi supersamplade rasterbilden automatiskt).
+    """
+    if not filepath or not os.path.isfile(filepath):
+        return None
+    path = Path(filepath)
+    ext = path.suffix.lower()
+    if ext not in (SVG_FORMATS | PDF_FORMATS):
+        return None
+    if diagnose_logo_file(filepath):
+        return None
+
+    mod = _pymupdf_module()
+    if mod is None:
+        return None
+
+    tmp_svg: Optional[str] = None
+    try:
+        if ext in SVG_FORMATS:
+            raw = path.read_bytes()
+            patched, changed = _prepare_svg_bytes_for_mupdf(raw)
+            target = str(path)
+            if changed:
+                h = tempfile.NamedTemporaryFile(delete=False, suffix=".svg")
+                h.write(patched)
+                h.close()
+                tmp_svg = h.name
+                target = tmp_svg
+            try:
+                sdoc = mod.open(target)
+            except Exception:
+                sdoc = mod.open(stream=patched, filetype="svg")
+            pdf_bytes = sdoc.convert_to_pdf()
+            sdoc.close()
+        else:
+            src_doc = mod.open(str(path))
+            if src_doc.page_count < 1:
+                src_doc.close()
+                return None
+            single = mod.open()
+            single.insert_pdf(src_doc, from_page=0, to_page=0)
+            pdf_bytes = single.tobytes(deflate=True)
+            single.close()
+            src_doc.close()
+
+        vdoc = mod.open(stream=pdf_bytes, filetype="pdf")
+        if vdoc.page_count < 1:
+            vdoc.close()
+            return None
+        page = vdoc.load_page(0)
+        drawings = page.get_drawings()
+        has_text = bool(page.get_text().strip())
+        has_images = bool(page.get_images(full=True))
+        if not drawings and not has_text and not has_images:
+            vdoc.close()
+            return None
+
+        cx0, cy0, cw, ch = _compute_vector_crop_box(page)
+        page_h = float(page.rect.height or ch)
+
+        # Skattar skugga (light/dark/mixed) för automatisk kontrastbaksida
+        pix = page.get_pixmap(
+            clip=mod.Rect(cx0, cy0, cx0 + cw, cy0 + ch),
+            alpha=True, annots=False,
+        )
+        shade: Optional[str] = None
+        if pix.width > 0 and pix.height > 0:
+            pil_preview = Image.frombytes(
+                "RGBA", (pix.width, pix.height), pix.samples
+            )
+            shade = estimate_logo_shade(pil_preview)
+        vdoc.close()
+
+        has_clips = any(d.get("type") == "clip" for d in drawings)
+        can_native = bool(drawings) and not has_text and not has_images and not has_clips
+
+        return VectorLogo(
+            source_path=str(path),
+            pdf_bytes=pdf_bytes,
+            crop_x0=cx0,
+            crop_y0=cy0,
+            crop_width=cw,
+            crop_height=ch,
+            page_height=page_h,
+            drawings=drawings,
+            can_replay_native_paths=can_native,
+            shade=shade,
+        )
+    except Exception as exc:
+        print(f"[VektorLogo] Kunde inte förbereda vektor: {exc}")
+        return None
+    finally:
+        _remove(tmp_svg)
+
+
+def draw_vector_logo_on_canvas(
+    canvas: Any,
+    vlogo: VectorLogo,
+    x: float,
+    y: float,
+    target_w: float,
+    target_h: float,
+) -> bool:
+    """Ritar *vlogo* som ÄKTA redigerbara vektorbanor på ReportLab-canvas.
+
+    • Rena kurv-/formlogotyper spelas upp direkt som ReportLab-vektorbanor
+      (beginPath / curveTo / lineTo / drawPath) — oändlig skärpa och
+      direkt redigerbara kurvor i Illustrator/Inkscape/Affinity.
+    • Logotyper med inbäddad typsnittstext/urklippsmasker bokförs för
+      förlustfri PDF Form XObject-inbäddning via finalize_vector_canvas().
+    """
+    if vlogo is None or target_w <= 0 or target_h <= 0:
+        return False
+
+    if vlogo.can_replay_native_paths:
+        sx = target_w / max(vlogo.crop_width, 1e-6)
+        sy = target_h / max(vlogo.crop_height, 1e-6)
+        cx0 = vlogo.crop_x0
+        cy_bottom = vlogo.crop_y0 + vlogo.crop_height
+
+        def _rx(mx: float) -> float:
+            return x + (mx - cx0) * sx
+
+        def _ry(my: float) -> float:
+            return y + (cy_bottom - my) * sy
+
+        try:
+            canvas.saveState()
+            clip = canvas.beginPath()
+            clip.rect(x - 0.5, y - 0.5, target_w + 1.0, target_h + 1.0)
+            canvas.clipPath(clip, stroke=0, fill=0)
+
+            drawn_count = 0
+            for d in vlogo.drawings:
+                items = d.get("items") or []
+                if not items:
+                    continue
+                path = canvas.beginPath()
+                cur: Optional[Tuple[float, float]] = None
+                for item in items:
+                    op = item[0]
+                    if op == "l":
+                        p1, p2 = item[1], item[2]
+                        x1, y1 = _rx(p1.x), _ry(p1.y)
+                        x2, y2 = _rx(p2.x), _ry(p2.y)
+                        k1 = (round(x1, 3), round(y1, 3))
+                        if cur != k1:
+                            path.moveTo(x1, y1)
+                        path.lineTo(x2, y2)
+                        cur = (round(x2, 3), round(y2, 3))
+                    elif op == "c":
+                        p1, p2, p3, p4 = item[1], item[2], item[3], item[4]
+                        x1, y1 = _rx(p1.x), _ry(p1.y)
+                        x2, y2 = _rx(p2.x), _ry(p2.y)
+                        x3, y3 = _rx(p3.x), _ry(p3.y)
+                        x4, y4 = _rx(p4.x), _ry(p4.y)
+                        k1 = (round(x1, 3), round(y1, 3))
+                        if cur != k1:
+                            path.moveTo(x1, y1)
+                        path.curveTo(x2, y2, x3, y3, x4, y4)
+                        cur = (round(x4, 3), round(y4, 3))
+                    elif op == "re":
+                        r = item[1]
+                        path.rect(
+                            _rx(r.x0), _ry(r.y1),
+                            (r.x1 - r.x0) * sx, (r.y1 - r.y0) * sy,
+                        )
+                        cur = None
+                    elif op == "qu":
+                        q = item[1]
+                        pts = [q.ul, q.ur, q.lr, q.ll]
+                        path.moveTo(_rx(pts[0].x), _ry(pts[0].y))
+                        for pt in pts[1:]:
+                            path.lineTo(_rx(pt.x), _ry(pt.y))
+                        path.close()
+                        cur = None
+                if d.get("closePath"):
+                    path.close()
+
+                fill_col = d.get("fill")
+                stroke_col = d.get("color")
+                stroke_w = d.get("width") or 0.0
+                has_fill = fill_col is not None and len(fill_col) >= 3
+                has_stroke = (
+                    stroke_col is not None
+                    and len(stroke_col) >= 3
+                    and stroke_w > 0
+                )
+                if not has_fill and not has_stroke:
+                    continue
+                if has_fill:
+                    f_alpha = d.get("fill_opacity")
+                    canvas.setFillColorRGB(
+                        float(fill_col[0]), float(fill_col[1]), float(fill_col[2]),
+                        alpha=1.0 if f_alpha is None else float(f_alpha),
+                    )
+                if has_stroke:
+                    s_alpha = d.get("stroke_opacity")
+                    canvas.setStrokeColorRGB(
+                        float(stroke_col[0]), float(stroke_col[1]), float(stroke_col[2]),
+                        alpha=1.0 if s_alpha is None else float(s_alpha),
+                    )
+                    canvas.setLineWidth(float(stroke_w) * min(sx, sy))
+                fill_mode = 0 if d.get("even_odd") else 1
+                canvas.drawPath(
+                    path,
+                    stroke=1 if has_stroke else 0,
+                    fill=1 if has_fill else 0,
+                    fillMode=fill_mode,
+                )
+                drawn_count += 1
+
+            canvas.restoreState()
+            return drawn_count > 0
+        except Exception as exc:
+            try:
+                canvas.restoreState()
+            except Exception:
+                pass
+            print(f"[VektorLogo] Native-ritning föll tillbaka: {exc}")
+            return False
+
+    # Vektorlogotyp med typsnittstext/clip-masker → bokför exakt sidplacering
+    # för PDF Form XObject-inbäddning om canvas sparar till en fil.
+    filename = getattr(canvas, "_filename", "")
+    if not isinstance(filename, str) or not filename:
+        return False
+    try:
+        ctm = getattr(canvas, "_currentMatrix", (1, 0, 0, 1, 0, 0))
+        page_x = float(ctm[4]) + x
+        page_y = float(ctm[5]) + y
+        page_w = float(ctm[0]) * target_w
+        page_h_box = float(ctm[3]) * target_h
+        page_idx = max(0, int(getattr(canvas, "_pageNumber", 1)) - 1)
+        pagesize = getattr(canvas, "_pagesize", (595.27, 841.89))
+        pending = getattr(canvas, "_pending_vector_logos", None)
+        if pending is None:
+            pending = []
+            setattr(canvas, "_pending_vector_logos", pending)
+        pending.append((
+            page_idx, page_x, page_y, page_w, page_h_box,
+            float(pagesize[1]), vlogo,
+        ))
+        return True
+    except Exception:
+        return False
+
+
+def finalize_vector_canvas(canvas: Any, pdf_path: str | Path) -> bool:
+    """Bäddar in bokförda komplexa vektorlogotyper som PDF Form XObjects."""
+    pending = getattr(canvas, "_pending_vector_logos", None)
+    if not pending:
+        return True
+    mod = _pymupdf_module()
+    if mod is None:
+        return False
+    try:
+        out_doc = mod.open(str(pdf_path))
+        src_cache: Dict[int, Any] = {}
+        try:
+            for (
+                page_idx, px, py, pw, ph_box, page_total_h, vlogo
+            ) in pending:
+                if page_idx >= out_doc.page_count:
+                    continue
+                vid = id(vlogo)
+                if vid not in src_cache:
+                    src_cache[vid] = mod.open(
+                        stream=vlogo.pdf_bytes, filetype="pdf"
+                    )
+                src_doc = src_cache[vid]
+                top_y = page_total_h - py - ph_box
+                bot_y = page_total_h - py
+                target_rect = mod.Rect(px, top_y, px + pw, bot_y)
+                clip_rect = mod.Rect(
+                    vlogo.crop_x0,
+                    vlogo.crop_y0,
+                    vlogo.crop_x0 + vlogo.crop_width,
+                    vlogo.crop_y0 + vlogo.crop_height,
+                )
+                out_doc[page_idx].show_pdf_page(
+                    target_rect, src_doc, 0, clip=clip_rect
+                )
+            tmp_out = str(pdf_path) + ".vec.tmp"
+            out_doc.save(tmp_out, deflate=True)
+        finally:
+            for sdoc in src_cache.values():
+                sdoc.close()
+            out_doc.close()
+        os.replace(tmp_out, str(pdf_path))
+        return True
+    except Exception as exc:
+        print(f"[VektorLogo] Form XObject-inbäddning misslyckades: {exc}")
+        return False
+
+
+def pdf_has_vector_logo(pdf_path: str | Path) -> bool:
+    """True om PDF:ens första sida har vektorinbäddad logotyp (banor/Form)."""
+    mod = _pymupdf_module()
+    if mod is None:
+        return True
+    try:
+        doc = mod.open(str(pdf_path))
+        try:
+            if doc.page_count < 1:
+                return False
+            page = doc.load_page(0)
+            # Form XObject från show_pdf_page
+            xobjs = doc.xref_get_key(page.xref, "Resources/XObject")
+            if xobjs and xobjs[0] == "dict" and "/Fm" in xobjs[1]:
+                return True
+            # Native vektorbanor: fyllda logotypformer (etikettram/klipplinjer
+            # har endast stroke, aldrig fill — så varje fylld vektorbana som
+            # inte bara är 1 kontrastplatta bevisar ritad vektorlogotyp).
+            filled = [
+                d for d in page.get_drawings() if d.get("fill") is not None
+            ]
+            return len(filled) >= 1 or len(page.get_drawings()) >= 4
+        finally:
+            doc.close()
+    except Exception:
+        return True
+
+
 __all__ = [
     "get_copyright_year",
     "get_copyright_notice",
@@ -881,9 +1378,15 @@ __all__ = [
     "convert_eps_to_png",
     "select_logo_file",
     "load_and_resize_logo",
+    "load_sharp_print_logo",
+    "VectorLogo",
+    "load_vector_logo",
+    "draw_vector_logo_on_canvas",
+    "finalize_vector_canvas",
     "estimate_luminance",
     "estimate_logo_shade",
     "pdf_has_embedded_images",
+    "pdf_has_vector_logo",
     "set_preferred_inkscape",
     "get_preferred_inkscape",
     "validate_inkscape",
@@ -896,6 +1399,7 @@ __all__ = [
     "LOGO_MIN_TOP_MARGIN_PX",
     "LOGO_MAX_WIDTH_MM",
     "DPI",
+    "PRINT_DPI",
     "MM_TO_PIXELS",
 ]
 
