@@ -5,10 +5,36 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.33 — Sammanslagen & uppdaterad
+  Specifikation v7.34 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.34 — ÄNDRINGAR (2026-12-04, v1.18.2 — donationsmeny i app+git + skarpare logotyp v3 + vektorikoner v3)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "donationsmenyn i appen med upgifterr ska varaq kvar,
+    tänkte mest utöver det — återinför donationsmentn i app + på git" +
+    "Bättre logotyp (skarpare) som används överallt, även vector för tryck
+    som är redigeringsbar + nya bättre ikoner".
+  · DONATIONSMENY I APP & PÅ GIT:
+    - Ny egen toppmeny i menyraden: "💖 Donera / Stöd" (utöver undermenyn i
+      Hjälp & Stöd, högerklicksmenyn och systemfältsmenyn), direktknapp
+      "💖 Stöd / Donera" på Hjälp-fliken samt donationsdialog (_show_support_dialog)
+      med skarp logotyp och direktknappar för PayPal & Ko-fi.
+    - Återinförda fullständiga donationslänkar i README.md (hålls fortfarande
+      kort, ~35 rader) och i Hjälp-fliken + SUPPORT.md.
+  · SKARPARE LOGOTYP v3 ÖVERALLT + REDIGERBAR TRYCKVEKTOR:
+    - Script/appbrand.py v3: fylligare nordisk gaffelpärm med 3 trappade
+      registerflikar, högkontrast etikettficka, pixeloptimerad småikons-SVG
+      (16/24/32 px) + 4× supersampling med UnsharpMask (48–512 px) + äkta
+      multi-size .ico + redigerbart SVG- & CMYK-PDF-tryckpaket.
+    - Används i fönsterikon, tray, .lnk, alla 4 flikar, Om-/Stöddialoger samt
+      som äkta vektorbanor på ryggetiketter, index, verifikat och arkivindex.
+    - Oförändrade äldre inbyggda v1/v2-brandfiler uppgraderas automatiskt till
+      v3 utan att någonsin röra användarens egna redigerade filer (§5b).
+  · NYA BÄTTRE VEKTORIKONER v3:
+    - Script/ikoner.py v3: 35 skarpa 24×24 duotone-vektorikoner (4× supersampling
+      + UnsharpMask), inkl. nya paypal_donate och kofi_coffee för donationsmenyn.
+-->
   v7.33 — ÄNDRINGAR (2026-12-04, v1.18.1 — kort README/release + 0 personuppgifter + skyddad lokal data)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "inte alls så mycket textr på relese sidan eller

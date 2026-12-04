@@ -57,9 +57,12 @@ appens teknik (se §12).
 * **Kort text på Release-sidan & i `README.md` (HÅRD, v1.18.1):** håll både
   GitHub Release-beskrivningen och `README.md` **korta och koncisa** — inga
   långa textmassor eller historiska changelog-väggar.
-* **Inga personuppgifter i git eller release (HÅRD, v1.18.1):** inga
-  personnamn, kund-/företagsnamn eller privata lokala sökvägar får någonsin
-  finnas i spårade filer eller release-noter.
+* **Inga personuppgifter i git eller release — men donationsmenyn kvar (HÅRD, v1.18.1–v1.18.2):**
+  inga personnamn, kund-/företagsnamn eller privata lokala sökvägar får
+  finnas i spårade filer eller release-noter — **undantaget** donationsmenyn
+  och dess frivilliga donationslänkar (`SUPPORT_LINKS` i appen samt
+  donationssektionen i `README.md` och `SUPPORT.md`), som alltid ska finnas
+  kvar både i appen och på GitHub.
 * Versionshöjning: patch för buggfixar, minor för ny funktionalitet,
   major vid breaking change.
 * **Driftnotis (sandlåda):** uppladdning till `uploads.github.com` är

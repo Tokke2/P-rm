@@ -327,8 +327,11 @@ class VektorIkonerGuiTests(unittest.TestCase):
             "finalize_vector_canvas(",
             "pdf_has_vector_logo(",
             "ensure_local_icons(ICONS_FOLDER)",
+            "_show_support_dialog",
         ):
             self.assertIn(fragment, QT_SOURCE)
+        self.assertIn("paypal_donate", IkonerModule.ICON_SVGS)
+        self.assertIn("kofi_coffee", IkonerModule.ICON_SVGS)
         self.assertIn("assets", UpdaterModule.SKIP_DIRS)
         self.assertFalse(SkarmModule.set_windows_app_id())  # Linux/sandbox = False
 

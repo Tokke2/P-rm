@@ -159,7 +159,10 @@ _I18N: dict = {
     "&Uppdatera": "&Update",
     "⬇️ Sök uppdatering nu": "⬇️ Check for updates now",
     "&Hjälp & Stöd": "&Help & Support",
+    "💖 &Donera / Stöd": "💖 &Donate / Support",
     "💖 Stöd Pärmetikett Generator…": "💖 Support Pärmetikett Generator…",
+    "💖 Visa donationsuppgifter…": "💖 Show donation details…",
+    "💖 Stöd / Donera": "💖 Support / Donate",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
     "⭐ Ge en stjärna på GitHub": "⭐ Star on GitHub",
@@ -366,6 +369,7 @@ def _apply_vector_icons(window) -> None:
     tabs = getattr(window, "tabs", None)
     if isinstance(tabs, QTabWidget):
         tabs.setIconSize(QSize(18, 18))
+        tabs.setIconSize(QSize(20, 20))
         for idx in range(tabs.count()):
             sv_tab = tabs.tabBar().tabData(idx)
             if not sv_tab:
@@ -394,7 +398,7 @@ def _apply_vector_icons(window) -> None:
             qic = _make_vector_qicon(icon_name, variant=variant)
             if not qic.isNull():
                 widget.setIcon(qic)
-                widget.setIconSize(QSize(18, 18))
+                widget.setIconSize(QSize(19, 19))
                 base_txt = (
                     _I18N.get(str(sv_key), str(sv_key))
                     if CURRENT_LANGUAGE == "en" else str(sv_key)
@@ -402,6 +406,7 @@ def _apply_vector_icons(window) -> None:
                 widget.setText(IkonerModule.strip_leading_symbol(base_txt))
 
     for top_action in window.menuBar().actions():
+        _decorate_action_icon(top_action)
         menu = top_action.menu()
         if menu is None:
             continue
@@ -565,9 +570,9 @@ AUTO-START (§9):
   • Starta_Parmetikett.vbs in the app folder works too
 
 SUPPORT (voluntary — the app is free, ad-free):
-  • Right-click the window → '💖 Support Pärmetikett Generator…'
-  • Donate via PayPal or buy a coffee via Ko-fi — opens in your
-    web browser
+  • Menu '💖 Donate / Support' or right-click → '💖 Support Pärmetikett Generator…'
+  • Donate via PayPal (paypal.me/Rickard3dPrint) or buy a coffee
+    via Ko-fi (ko-fi.com/tokke2) — opens in your web browser
   • The app never handles card or payment details
 
 SCREEN & SHARPNESS (§11):
@@ -632,11 +637,12 @@ AUTOSTART (§9):
   • Starta_Parmetikett.vbs i programmappen gör samma sak
 
 STÖD (frivilligt — appen är gratis och reklamfri):
-  • Högerklicka på fönstret → '💖 Stöd Pärmetikett Generator…'
+  • Menyn '💖 Donera / Stöd', högerklick → '💖 Stöd Pärmetikett Generator…'
     eller menyn 'Hjälp & Stöd'
-  • Donera via PayPal eller bjud på en kaffe via Ko-fi — länken
-    öppnas i din standardwebbläsare; kontrollera mottagare och
-    belopp hos betaltjänsten innan du bekräftar
+  • Donera via PayPal (paypal.me/Rickard3dPrint) eller bjud på en
+    kaffe via Ko-fi (ko-fi.com/tokke2) — länken öppnas i din
+    standardwebbläsare; kontrollera mottagare och belopp hos
+    betaltjänsten innan du bekräftar
   • Appen hanterar inga kort- eller betalningsuppgifter
   • Hjälp till utan att donera: ge stjärna på GitHub, rapportera
     fel/förslag (Issues), dela projektet — se SUPPORT.md
@@ -972,6 +978,10 @@ class MainWindow(QMainWindow):
         act_autostart_menu = upd_menu.addAction("📂 Öppna Export-mappen")
         act_autostart_menu.triggered.connect(self.open_export_folder)
 
+        # ── Donera / Stöd (egen toppmeny i menyraden) ────
+        donate_menu = menu_bar.addMenu("💖 &Donera / Stöd")
+        self._fill_support_menu(donate_menu)
+
         # ── Hjälp & Stöd ─────────────────────────────────
         help_menu = menu_bar.addMenu("&Hjälp & Stöd")
 
@@ -1030,17 +1040,23 @@ class MainWindow(QMainWindow):
         act_about.triggered.connect(self._show_about)
 
     def _fill_support_menu(self, menu: QMenu) -> None:
-        """Donations-/stödval — öppnas i standardwebbläsaren."""
+        """Donations-/stödval med uppgifter & ikoner — öppnas i webbläsaren."""
         for text, url in SUPPORT_LINKS:
             action = menu.addAction(text)
+            action.setToolTip(url)
             action.triggered.connect(
                 lambda _checked=False, u=url: self._open_link(u)
             )
+            _decorate_action_icon(action)
+        details_act = menu.addAction("💖 Visa donationsuppgifter…")
+        details_act.triggered.connect(self._show_support_dialog)
+        _decorate_action_icon(details_act)
         menu.addSeparator()
         star = menu.addAction("⭐ Ge en stjärna på GitHub")
         star.triggered.connect(
             lambda: self._open_link(GITHUB_PROJECT)
         )
+        _decorate_action_icon(star)
 
     def _build_context_menu(self) -> None:
         """Högerklick på fönstret → Stöd + uppdatering (TaskBord-mönstret)."""
@@ -1201,6 +1217,36 @@ class MainWindow(QMainWindow):
         """Öppnar en länk i standardwebbläsaren (loggas i apploggen)."""
         QDesktopServices.openUrl(QUrl(url))
         LoggModule.logg.log_app(f"Länk öppnad: {url}")
+
+    def _show_support_dialog(self) -> None:
+        """Visar donationsdialog med alla donationsuppgifter & direktknappar."""
+        box = QMessageBox(self)
+        box.setWindowTitle(tr_text("💖 Stöd Pärmetikett Generator…"))
+        brand_pix = _brand_pixmap_hidpi(64)
+        if brand_pix is not None:
+            box.setIconPixmap(brand_pix)
+        links_txt = "\n".join(
+            f"  • {tr_text(text)}: {url}" for text, url in SUPPORT_LINKS
+        )
+        box.setText(
+            "Pärmetikett Generator är helt gratis och reklamfri.\n"
+            "Donationer är frivilliga och låser inte upp några funktioner.\n\n"
+            f"Donationsuppgifter:\n{links_txt}\n\n"
+            f"GitHub: {GITHUB_PROJECT}"
+        )
+        paypal_btn = box.addButton(
+            tr_text("Donera via PayPal"), QMessageBox.ActionRole
+        )
+        kofi_btn = box.addButton(
+            tr_text("Bjud på en kaffe via Ko-fi"), QMessageBox.ActionRole
+        )
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked == paypal_btn:
+            self._open_link(SUPPORT_LINKS[0][1])
+        elif clicked == kofi_btn:
+            self._open_link(SUPPORT_LINKS[1][1])
 
     def _show_about(self) -> None:
         version = UpdaterModule.read_installed_version()
@@ -1493,6 +1539,18 @@ class MainWindow(QMainWindow):
     def _build_settings_tab(self) -> None:
         layout = QVBoxLayout(self.settings_tab)
         layout.setContentsMargins(10, 10, 10, 10)
+        settings_hdr = QHBoxLayout()
+        settings_pix = _brand_pixmap_hidpi(32)
+        if settings_pix is not None:
+            settings_brand = QLabel()
+            settings_brand.setPixmap(settings_pix)
+            settings_brand.setFixedSize(32, 32)
+            settings_hdr.addWidget(settings_brand)
+        settings_title = QLabel("Inställningar")
+        settings_title.setObjectName("rubrik")
+        settings_hdr.addWidget(settings_title)
+        settings_hdr.addStretch(1)
+        layout.addLayout(settings_hdr)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
@@ -1664,6 +1722,12 @@ class MainWindow(QMainWindow):
         )
         vec_help_btn.clicked.connect(self.export_print_vector_logo)
         diag_row.addWidget(vec_help_btn)
+        donate_help_btn = QPushButton("💖 Stöd / Donera")
+        donate_help_btn.setToolTip(
+            "Visar donationsuppgifter (PayPal & Ko-fi) och öppnar i webbläsaren."
+        )
+        donate_help_btn.clicked.connect(self._show_support_dialog)
+        diag_row.addWidget(donate_help_btn)
         diag_row.addStretch(1)
         layout.addLayout(diag_row)
         help_view = QPlainTextEdit()
@@ -1733,6 +1797,12 @@ class MainWindow(QMainWindow):
 
         # ── Avancerad daglig logg (v1.11.0) ──────────────
         dag_row = QHBoxLayout()
+        logg_pix = _brand_pixmap_hidpi(28)
+        if logg_pix is not None:
+            logg_brand = QLabel()
+            logg_brand.setPixmap(logg_pix)
+            logg_brand.setFixedSize(28, 28)
+            dag_row.addWidget(logg_brand)
         dag_row.addWidget(QLabel("Dag:"))
         self.logg_dag_combo = ParmComboBox()
         dag_row.addWidget(self.logg_dag_combo)

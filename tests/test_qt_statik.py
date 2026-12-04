@@ -146,10 +146,13 @@ class MenyOchStodTests(unittest.TestCase):
 
     def test_menus_exist(self) -> None:
         self.assertIn('addMenu("&Uppdatera")', QT_SOURCE)
+        self.assertIn('addMenu("💖 &Donera / Stöd")', QT_SOURCE)
         self.assertIn('addMenu("&Hjälp & Stöd")', QT_SOURCE)
 
     def test_support_menu_and_links(self) -> None:
         self.assertIn("Stöd Pärmetikett Generator…", QT_SOURCE)
+        self.assertIn("_show_support_dialog", QT_SOURCE)
+        self.assertIn("Visa donationsuppgifter…", QT_SOURCE)
         self.assertIn("paypal.me/Rickard3dPrint", QT_SOURCE)
         self.assertIn("ko-fi.com/tokke2", QT_SOURCE)
         self.assertIn("github.com/Tokke2/P-rm", QT_SOURCE)
@@ -193,6 +196,8 @@ class MenyOchStodTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("SUPPORT.md", readme)
         self.assertIn("Stöd Pärmetikett Generator", readme)
+        self.assertIn("paypal.me/Rickard3dPrint", readme)
+        self.assertIn("ko-fi.com/tokke2", readme)
 
 
 class QtImportTackningTests(unittest.TestCase):

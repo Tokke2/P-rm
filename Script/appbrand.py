@@ -1,24 +1,23 @@
-# Fil: Script/appbrand.py — Appens brandfiler & redigerbara tryckvektorer
+# Fil: Script/appbrand.py — Appens brandfiler v3 & redigerbara tryckvektorer
 # © Copyright Tokke2 {get_copyright_year()} - All rights reserved
 #
 # RENT REPO/RELEASE (v1.10.2, §5b): git och release innehåller INGA
 # logotyper eller annan lokal data. Appen skapar själv sina brandfiler
 # lokalt vid start — OCH SKRIVER ALDRIG ÖVER användarredigerade filer:
-#   • app_logotyp.svg         (skarp vektorsymbol v2, namngivna lager)
+#   • app_logotyp.svg         (skarp vektorsymbol v3, namngivna lager)
 #   • app_logotyp_tryck.svg   (redigerbart horisontellt tryckoriginal + skärmärken)
 #   • app_logotyp_tryck.pdf   (äkta CMYK-vektor-PDF för tryckeri, redigerbar)
-#   • app_logotyp_512..16.png (3x-supersamplade skarpa ikoner för alla DPI)
+#   • app_logotyp_512..16.png (4x-supersamplade + pixeloptimerade småikoner)
 #   • app_logotyp.ico         (multi-size Windows-ikon: 16–256 px)
 #
-# Om en oförändrad äldre inbyggd v1-logotyp (med känd SHA-256 där
-# MuPDF ritade <linearGradient> svart) ligger kvar på disk uppgraderas
-# den automatiskt till v2 — men alla egna/redigerade filer lämnas orörda.
+# Endast oförändrade äldre inbyggda v1/v2-mallar (med exakt känd SHA-256)
+# uppgraderas automatiskt till v3 — alla egna/redigerade filer lämnas orörda.
 
 from __future__ import annotations
 
 import hashlib
+import io
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Dict, List
 
@@ -44,145 +43,163 @@ ICON_SIZES: Dict[int, str] = {
 }
 ICO_EMBED_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
-# Exakta SHA-256 (LF resp. Windows CRLF) för den äldre inbyggda v1-SVG:n
-# (v1.10.2–v1.16.4) som använde <linearGradient> och därför blev svart i
-# MuPDF. Endast om filen på disk exakt matchar denna oförändrade v1-mall
-# uppgraderas den till v2 — användarens egna filer rörs ALDRIG (§5b).
+# Exakta SHA-256 (LF resp. CRLF) för oförändrade tidigare inbyggda v1/v2-SVG:er.
+# Egna eller användarredigerade filer har annan hash och skrivs ALDRIG över (§5b).
 _LEGACY_V1_SVG_HASHES = frozenset({
+    # v1 (v1.10.2–v1.16.4)
     "056ebd503671cc1f38cd040183bc643173ede078d99b7fa7bcd645708d295f40",
     "36c011a01dae54cb5af7d9e2952fd0151da77ed0f105fe7299f4e4a3ad5802bc",
+    # v2 (v1.17.0–v1.18.1)
+    "2aae8f6a04fd41d557947589b83561de4b8753cefa5772ff01fafa68339cfcf9",
+    "b549200c3084ae3baddb1dd3d945223d1f186300e5316b34c5303c545c82ec44",
 })
 
-# ── Skarp vektorsymbol v2 (100 % solida vektorlager, pixel-grid-anpassad) ──
+_LEGACY_PRINT_SVG_HASHES = frozenset({
+    "25b0b4cb528d502c0815c8bc935d1672fb40a45207b34901828bcfb793638c4d",
+    "64186079c59edc37866dce2ec7c5180705c03c51a6e1d46c5603c29a13c7988f",
+})
+
+# ── Skarp vektorsymbol v3 (100 % solida vektorlager, maxad kontrast & ytfyllnad) ──
 # Färgspecifikation (Hex + CMYK för tryck):
 #   Djupblå primär : #1E3A5F  (CMYK 85 / 60 / 20 / 45)
 #   Marinblå fas   : #2C5282  (CMYK 78 / 48 / 12 / 22)
-#   Mörk ryggfals  : #142842  (CMYK 90 / 68 / 25 / 58)
+#   Mörk ryggfals  : #10233B  (CMYK 92 / 70 / 26 / 62)
 #   Accentorange   : #F6A03C  (CMYK  0 / 42 / 82 /  0)
-#   Varm bärnsten  : #D9822B  (CMYK  8 / 55 / 88 /  4)
+#   Varm bärnsten  : #D97706  (CMYK  6 / 58 / 95 /  2)
+#   Kungsblå flik  : #2563EB  (CMYK 82 / 52 /  0 /  0)
 #   Etikettvit     : #FFFFFF  (CMYK  0 /  0 /  0 /  0)
-#   Metallgrå ring : #CBD5E1  (CMYK 18 / 10 /  7 /  0)
 APP_LOGOTYP_SVG_CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Pärmetikett Generator — Vektorlogotyp v2 (redigerbar för skärm & tryck)
+  Pärmetikett Generator — Vektorlogotyp v3 (redigerbar för skärm & tryck)
   Uppdelad i namngivna <g id="..."> lager för direkt redigering i
   Inkscape, Adobe Illustrator, Affinity Designer och CorelDRAW.
   Tryckfärger (CMYK):
     • Djupblå primär  #1E3A5F = C85 M60 Y20 K45
     • Marinblå fas    #2C5282 = C78 M48 Y12 K22
-    • Ryggfals mörk   #142842 = C90 M68 Y25 K58
+    • Ryggfals mörk   #10233B = C92 M70 Y26 K62
     • Accentorange    #F6A03C = C0  M42 Y82 K0
+    • Kungsblå flik   #2563EB = C82 M52 Y0  K0
     • Etikettvit      #FFFFFF = C0  M0  Y0  K0
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"
      viewBox="0 0 512 512">
   <title>Pärmetikett Generator</title>
-  <desc>Redigerbar vektorlogotyp för Pärmetikett Generator (skärm, ikon och tryck).</desc>
+  <desc>Skarp redigerbar vektorlogotyp v3 för Pärmetikett Generator (skärm, ikon och tryck).</desc>
 
-  <!-- Lager 1: Utstickande register-/verifikatflikar på höger sida -->
+  <!-- Lager 1: Trappade register-/verifikatflikar på höger sida -->
   <g id="lager-verifikat-flikar">
-    <rect x="384" y="120" width="48" height="84" rx="12" fill="#F6A03C"/>
-    <rect x="384" y="180" width="48" height="24" rx="8" fill="#D9822B"/>
-    <rect x="384" y="224" width="40" height="72" rx="10" fill="#2C5282"/>
+    <rect x="404" y="84" width="60" height="96" rx="16" fill="#F6A03C"/>
+    <rect x="404" y="152" width="60" height="28" rx="10" fill="#D97706"/>
+    <rect x="404" y="196" width="52" height="84" rx="14" fill="#2563EB"/>
+    <rect x="404" y="296" width="44" height="76" rx="12" fill="#2C5282"/>
   </g>
 
-  <!-- Lager 2: Pärmryggens stomme, fasning, klot-fals och metallsko -->
+  <!-- Lager 2: Pärmryggens stomme, fasning, klotfals och borstad metallsko -->
   <g id="lager-parm-stomme">
-    <!-- Yttre pärmrygg (högre än bred = klassisk gaffelpärm) -->
-    <rect x="88" y="32" width="316" height="448" rx="28" fill="#1E3A5F"/>
+    <!-- Yttre pärmrygg (fyllig gaffelpärm med distinkt silhuett) -->
+    <rect x="56" y="20" width="368" height="472" rx="34" fill="#1E3A5F"/>
     <!-- Övre ljuskant / fasning -->
-    <path d="M 116 40 H 376 C 388 40 396 48 396 60 V 72 H 96 V 60 C 96 48 104 40 116 40 Z"
+    <path d="M 90 28 H 390 C 406 28 416 38 416 54 V 64 H 64 V 54 C 64 38 74 28 90 28 Z"
           fill="#2C5282"/>
-    <!-- Vänster ryggfals (klotförstärkning) -->
-    <path d="M 116 32 H 132 V 480 H 116 C 100.5 480 88 467.5 88 452 V 60 C 88 44.5 100.5 32 116 32 Z"
-          fill="#142842"/>
-    <rect x="132" y="40" width="4" height="432" fill="#2C5282"/>
-    <!-- Nedre metallförstärkt kantsko -->
-    <path d="M 96 456 H 396 C 394 468 386 474 374 474 H 118 C 106 474 98 468 96 456 Z"
-          fill="#94A3B8"/>
+    <!-- Vänster klotförstärkt ryggfals + sömlinje -->
+    <path d="M 90 20 H 116 V 492 H 90 C 71.2 492 56 476.8 56 458 V 54 C 56 35.2 71.2 20 90 20 Z"
+          fill="#10233B"/>
+    <rect x="116" y="28" width="6" height="456" fill="#2C5282"/>
+    <!-- Nedre metallförstärkt pärmsko -->
+    <path d="M 66 462 H 414 C 411 478 399 486 384 486 H 96 C 81 486 69 478 66 462 Z"
+          fill="#CBD5E1"/>
+    <rect x="84" y="462" width="312" height="8" rx="4" fill="#94A3B8"/>
   </g>
 
-  <!-- Lager 3: Skarp vit etikettficka med klippmärken, typografi & streckkod -->
+  <!-- Lager 3: Knivskarp vit etikettficka med klippmärken, rubrik & streckkod -->
   <g id="lager-etikett-ficka">
-    <!-- Fickans skuggram + vita etikettkort -->
-    <rect x="152" y="72" width="224" height="268" rx="16" fill="#142842"/>
-    <rect x="152" y="68" width="224" height="268" rx="16" fill="#FFFFFF"/>
-    <rect x="158" y="74" width="212" height="256" rx="12" fill="none"
-          stroke="#CBD5E1" stroke-width="3"/>
+    <!-- Djup skuggram + kritvit etikettficka -->
+    <rect x="150" y="64" width="246" height="292" rx="20" fill="#10233B"/>
+    <rect x="150" y="58" width="246" height="292" rx="20" fill="#FFFFFF"/>
+    <rect x="158" y="66" width="230" height="276" rx="14" fill="none"
+          stroke="#CBD5E1" stroke-width="4"/>
 
-    <!-- Orange toppband i etiketten -->
-    <rect x="172" y="88" width="184" height="36" rx="8" fill="#F6A03C"/>
-    <rect x="188" y="101" width="96" height="10" rx="5" fill="#1E3A5F"/>
+    <!-- Kraftigt orange toppband i etiketten -->
+    <rect x="172" y="80" width="202" height="44" rx="10" fill="#F6A03C"/>
+    <rect x="190" y="96" width="112" height="12" rx="6" fill="#1E3A5F"/>
+    <circle cx="350" cy="102" r="8" fill="#FFFFFF"/>
 
-    <!-- 4 L-formade skär-/hörnmarkeringar (symboliserar exakt etikettklipp) -->
+    <!-- 4 distinkta L-formade skär-/hörnmarkeringar -->
     <g id="lager-klippmarken" fill="#1E3A5F">
-      <!-- Övre vänster -->
-      <rect x="172" y="140" width="18" height="4" rx="1.5"/>
-      <rect x="172" y="140" width="4" height="18" rx="1.5"/>
-      <!-- Övre höger -->
-      <rect x="338" y="140" width="18" height="4" rx="1.5"/>
-      <rect x="352" y="140" width="4" height="18" rx="1.5"/>
-      <!-- Nedre vänster -->
-      <rect x="172" y="308" width="18" height="4" rx="1.5"/>
-      <rect x="172" y="294" width="4" height="18" rx="1.5"/>
-      <!-- Nedre höger -->
-      <rect x="338" y="308" width="18" height="4" rx="1.5"/>
-      <rect x="352" y="294" width="4" height="18" rx="1.5"/>
+      <rect x="172" y="140" width="22" height="6" rx="2"/>
+      <rect x="172" y="140" width="6" height="22" rx="2"/>
+      <rect x="352" y="140" width="22" height="6" rx="2"/>
+      <rect x="368" y="140" width="6" height="22" rx="2"/>
+      <rect x="172" y="320" width="22" height="6" rx="2"/>
+      <rect x="172" y="304" width="6" height="22" rx="2"/>
+      <rect x="352" y="320" width="22" height="6" rx="2"/>
+      <rect x="368" y="304" width="6" height="22" rx="2"/>
     </g>
 
-    <!-- Centrerade ryggetikettrader (rena vektorgeometrier, inga fontkrav) -->
+    <!-- Centrerade ryggetikettrader (hög kontrast, pixel-anpassade) -->
     <g id="lager-etikett-typografi">
-      <rect x="188" y="164" width="152" height="18" rx="6" fill="#1E3A5F"/>
-      <rect x="204" y="194" width="120" height="12" rx="5" fill="#2C5282"/>
-      <rect x="216" y="218" width="96" height="10" rx="5" fill="#64748B"/>
-      <rect x="224" y="242" width="80" height="14" rx="5" fill="#F6A03C"/>
+      <rect x="192" y="164" width="162" height="22" rx="7" fill="#1E3A5F"/>
+      <rect x="210" y="198" width="126" height="16" rx="6" fill="#2C5282"/>
+      <rect x="225" y="226" width="96" height="16" rx="6" fill="#F6A03C"/>
     </g>
 
-    <!-- Stiliserad Code-128 streckkod i etikettens underkant -->
+    <!-- Skarp stiliserad Code-128 streckkod (9 kraftiga stavar som tål nedskalning) -->
     <g id="lager-streckkod" fill="#1E3A5F">
-      <rect x="196" y="274" width="5" height="24" rx="1"/>
-      <rect x="205" y="274" width="3" height="24" rx="1"/>
-      <rect x="213" y="274" width="7" height="24" rx="1"/>
-      <rect x="225" y="274" width="3" height="24" rx="1"/>
-      <rect x="233" y="274" width="6" height="24" rx="1"/>
-      <rect x="244" y="274" width="4" height="24" rx="1"/>
-      <rect x="253" y="274" width="8" height="24" rx="1"/>
-      <rect x="266" y="274" width="3" height="24" rx="1"/>
-      <rect x="274" y="274" width="5" height="24" rx="1"/>
-      <rect x="284" y="274" width="7" height="24" rx="1"/>
-      <rect x="296" y="274" width="3" height="24" rx="1"/>
-      <rect x="304" y="274" width="6" height="24" rx="1"/>
-      <rect x="315" y="274" width="4" height="24" rx="1"/>
-      <rect x="324" y="274" width="6" height="24" rx="1"/>
+      <rect x="194" y="262" width="10" height="36" rx="2"/>
+      <rect x="212" y="262" width="6"  height="36" rx="2"/>
+      <rect x="226" y="262" width="14" height="36" rx="2"/>
+      <rect x="248" y="262" width="8"  height="36" rx="2"/>
+      <rect x="264" y="262" width="16" height="36" rx="2"/>
+      <rect x="288" y="262" width="8"  height="36" rx="2"/>
+      <rect x="304" y="262" width="12" height="36" rx="2"/>
+      <rect x="324" y="262" width="10" height="36" rx="2"/>
+      <rect x="342" y="262" width="10" height="36" rx="2"/>
     </g>
   </g>
 
-  <!-- Lager 4: Klassisk metallskodd greppöppning (pärmhål) nedtill -->
+  <!-- Lager 4: Metallskodd greppöppning (pärmhål) med hög kontrast -->
   <g id="lager-grepp-ring">
-    <circle cx="264" cy="404" r="38" fill="#142842"/>
-    <circle cx="264" cy="402" r="35" fill="#CBD5E1"/>
-    <circle cx="264" cy="402" r="29" fill="#F1F5F9"/>
-    <circle cx="264" cy="402" r="22" fill="#0F1E33"/>
+    <circle cx="266" cy="410" r="42" fill="#10233B"/>
+    <circle cx="266" cy="408" r="38" fill="#E2E8F0"/>
+    <circle cx="266" cy="408" r="31" fill="#FFFFFF"/>
+    <circle cx="266" cy="408" r="22" fill="#0F1E33"/>
   </g>
 </svg>
 """
 
-# ── Horisontellt tryckoriginal (SVG, 120×45 mm) med redigerbara lager ──
+# ── Pixel-snappad småikonsvariant (16 / 24 / 32 px) för knivskarp fönster-/trayikon ──
+APP_LOGOTYP_SMALL_SVG_CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect x="25" y="5" width="5" height="8" rx="1.8" fill="#F6A03C"/>
+  <rect x="25" y="15" width="4" height="7" rx="1.5" fill="#2563EB"/>
+  <rect x="3" y="1" width="24" height="30" rx="4" fill="#1E3A5F"/>
+  <path d="M 7 1 H 8 V 31 H 7 C 4.8 31 3 29.2 3 27 V 5 C 3 2.8 4.8 1 7 1 Z" fill="#10233B"/>
+  <rect x="8" y="4" width="16" height="17" rx="2.2" fill="#FFFFFF"/>
+  <rect x="10" y="6" width="12" height="4" rx="1" fill="#F6A03C"/>
+  <rect x="10" y="12" width="12" height="2.5" rx="1" fill="#1E3A5F"/>
+  <rect x="11" y="16" width="10" height="2.5" rx="1" fill="#2C5282"/>
+  <circle cx="16" cy="25.5" r="3.4" fill="#FFFFFF"/>
+  <circle cx="16" cy="25.5" r="1.8" fill="#10233B"/>
+</svg>
+"""
+
+# ── Horisontellt tryckoriginal v3 (SVG, 120×45 mm) med redigerbara lager ──
 APP_LOGOTYP_PRINT_SVG_CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Pärmetikett Generator — Redigerbart Tryckoriginal (SVG, 120 × 45 mm)
+  Pärmetikett Generator — Redigerbart Tryckoriginal v3 (SVG, 120 × 45 mm)
   Öppna i Inkscape, Adobe Illustrator, Affinity Designer eller CorelDRAW:
     • id="lager-skarmarken" : skärmärken i hörnen (kan döljas före export)
-    • id="lager-symbol"     : vektorsymbol i solida tryckytor
+    • id="lager-symbol"     : vektorsymbol v3 i solida tryckytor
     • id="lager-ordmarke"   : redigerbar rubrik & underrubrik
   CMYK-referens:
-    • Djupblå  #1E3A5F  →  C 85 %  M 60 %  Y 20 %  K 45 %
-    • Orange   #F6A03C  →  C  0 %  M 42 %  Y 82 %  K  0 %
-    • Mörkblå  #142842  →  C 90 %  M 68 %  Y 25 %  K 58 %
+    • Djupblå   #1E3A5F  →  C 85 %  M 60 %  Y 20 %  K 45 %
+    • Orange    #F6A03C  →  C  0 %  M 42 %  Y 82 %  K  0 %
+    • Kungsblå  #2563EB  →  C 82 %  M 52 %  Y  0 %  K  0 %
+    • Mörkblå   #10233B  →  C 92 %  M 70 %  Y 26 %  K 62 %
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="45mm"
      viewBox="0 0 1200 450">
-  <title>Pärmetikett Generator — Tryckoriginal (Vektor)</title>
+  <title>Pärmetikett Generator — Tryckoriginal v3 (Vektor)</title>
   <desc>Redigerbar vektorlogotyp med skärmärken och ordmärke för tryck.</desc>
 
   <!-- Lager 1: Skärmärken (trim/crop marks, kan släckas i vektorprogram) -->
@@ -193,67 +210,65 @@ APP_LOGOTYP_PRINT_SVG_CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
     <path d="M 1140 426 H 1176 V 390"/>
   </g>
 
-  <!-- Lager 2: Vektorsymbol (skalad exakt ur 512-originalet) -->
-  <g id="lager-symbol" transform="translate(52, 18) scale(0.81)">
+  <!-- Lager 2: Vektorsymbol v3 (skalad ur 512-originalet) -->
+  <g id="lager-symbol" transform="translate(48, 20) scale(0.80)">
     <g id="tryck-flikar">
-      <rect x="384" y="120" width="48" height="84" rx="12" fill="#F6A03C"/>
-      <rect x="384" y="180" width="48" height="24" rx="8" fill="#D9822B"/>
-      <rect x="384" y="224" width="40" height="72" rx="10" fill="#2C5282"/>
+      <rect x="404" y="84" width="60" height="96" rx="16" fill="#F6A03C"/>
+      <rect x="404" y="152" width="60" height="28" rx="10" fill="#D97706"/>
+      <rect x="404" y="196" width="52" height="84" rx="14" fill="#2563EB"/>
+      <rect x="404" y="296" width="44" height="76" rx="12" fill="#2C5282"/>
     </g>
     <g id="tryck-parm-stomme">
-      <rect x="88" y="32" width="316" height="448" rx="28" fill="#1E3A5F"/>
-      <path d="M 116 40 H 376 C 388 40 396 48 396 60 V 72 H 96 V 60 C 96 48 104 40 116 40 Z"
+      <rect x="56" y="20" width="368" height="472" rx="34" fill="#1E3A5F"/>
+      <path d="M 90 28 H 390 C 406 28 416 38 416 54 V 64 H 64 V 54 C 64 38 74 28 90 28 Z"
             fill="#2C5282"/>
-      <path d="M 116 32 H 132 V 480 H 116 C 100.5 480 88 467.5 88 452 V 60 C 88 44.5 100.5 32 116 32 Z"
-            fill="#142842"/>
-      <rect x="132" y="40" width="4" height="432" fill="#2C5282"/>
-      <path d="M 96 456 H 396 C 394 468 386 474 374 474 H 118 C 106 474 98 468 96 456 Z"
-            fill="#94A3B8"/>
+      <path d="M 90 20 H 116 V 492 H 90 C 71.2 492 56 476.8 56 458 V 54 C 56 35.2 71.2 20 90 20 Z"
+            fill="#10233B"/>
+      <rect x="116" y="28" width="6" height="456" fill="#2C5282"/>
+      <path d="M 66 462 H 414 C 411 478 399 486 384 486 H 96 C 81 486 69 478 66 462 Z"
+            fill="#CBD5E1"/>
     </g>
     <g id="tryck-etikett-ficka">
-      <rect x="152" y="72" width="224" height="268" rx="16" fill="#142842"/>
-      <rect x="152" y="68" width="224" height="268" rx="16" fill="#FFFFFF"/>
-      <rect x="158" y="74" width="212" height="256" rx="12" fill="none"
-            stroke="#CBD5E1" stroke-width="3"/>
-      <rect x="172" y="88" width="184" height="36" rx="8" fill="#F6A03C"/>
-      <rect x="188" y="101" width="96" height="10" rx="5" fill="#1E3A5F"/>
-      <rect x="188" y="164" width="152" height="18" rx="6" fill="#1E3A5F"/>
-      <rect x="204" y="194" width="120" height="12" rx="5" fill="#2C5282"/>
-      <rect x="216" y="218" width="96" height="10" rx="5" fill="#64748B"/>
-      <rect x="224" y="242" width="80" height="14" rx="5" fill="#F6A03C"/>
+      <rect x="136" y="64" width="260" height="292" rx="20" fill="#10233B"/>
+      <rect x="136" y="58" width="260" height="292" rx="20" fill="#FFFFFF"/>
+      <rect x="144" y="66" width="244" height="276" rx="14" fill="none"
+            stroke="#CBD5E1" stroke-width="4"/>
+      <rect x="160" y="80" width="212" height="44" rx="10" fill="#F6A03C"/>
+      <rect x="180" y="96" width="116" height="12" rx="6" fill="#1E3A5F"/>
+      <circle cx="346" cy="102" r="8" fill="#FFFFFF"/>
+      <rect x="182" y="164" width="168" height="22" rx="7" fill="#1E3A5F"/>
+      <rect x="202" y="198" width="128" height="16" rx="6" fill="#2C5282"/>
+      <rect x="218" y="226" width="96" height="16" rx="6" fill="#F6A03C"/>
       <g fill="#1E3A5F">
-        <rect x="196" y="274" width="5" height="24" rx="1"/>
-        <rect x="206" y="274" width="4" height="24" rx="1"/>
-        <rect x="215" y="274" width="7" height="24" rx="1"/>
-        <rect x="227" y="274" width="3" height="24" rx="1"/>
-        <rect x="236" y="274" width="6" height="24" rx="1"/>
-        <rect x="248" y="274" width="8" height="24" rx="1"/>
-        <rect x="262" y="274" width="4" height="24" rx="1"/>
-        <rect x="272" y="274" width="6" height="24" rx="1"/>
-        <rect x="284" y="274" width="7" height="24" rx="1"/>
-        <rect x="297" y="274" width="4" height="24" rx="1"/>
-        <rect x="307" y="274" width="6" height="24" rx="1"/>
-        <rect x="319" y="274" width="7" height="24" rx="1"/>
+        <rect x="186" y="262" width="10" height="36" rx="2"/>
+        <rect x="204" y="262" width="6"  height="36" rx="2"/>
+        <rect x="218" y="262" width="14" height="36" rx="2"/>
+        <rect x="240" y="262" width="8"  height="36" rx="2"/>
+        <rect x="256" y="262" width="16" height="36" rx="2"/>
+        <rect x="280" y="262" width="8"  height="36" rx="2"/>
+        <rect x="296" y="262" width="12" height="36" rx="2"/>
+        <rect x="316" y="262" width="10" height="36" rx="2"/>
+        <rect x="334" y="262" width="12" height="36" rx="2"/>
       </g>
     </g>
     <g id="tryck-grepp-ring">
-      <circle cx="264" cy="404" r="38" fill="#142842"/>
-      <circle cx="264" cy="402" r="35" fill="#CBD5E1"/>
-      <circle cx="264" cy="402" r="29" fill="#F1F5F9"/>
-      <circle cx="264" cy="402" r="22" fill="#0F1E33"/>
+      <circle cx="266" cy="410" r="42" fill="#10233B"/>
+      <circle cx="266" cy="408" r="38" fill="#E2E8F0"/>
+      <circle cx="266" cy="408" r="31" fill="#FFFFFF"/>
+      <circle cx="266" cy="408" r="22" fill="#0F1E33"/>
     </g>
   </g>
 
   <!-- Lager 3: Redigerbart ordmärke + accentlinje -->
   <g id="lager-ordmarke">
-    <text x="456" y="196" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
+    <text x="462" y="196" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
           font-size="84" font-weight="700" letter-spacing="1.5"
           fill="#1E3A5F">PÄRMETIKETT</text>
-    <text x="458" y="270" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
+    <text x="464" y="270" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
           font-size="52" font-weight="700" letter-spacing="6"
           fill="#2C5282">GENERATOR</text>
-    <rect x="458" y="294" width="168" height="10" rx="5" fill="#F6A03C"/>
-    <text x="458" y="344" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
+    <rect x="464" y="294" width="184" height="10" rx="5" fill="#F6A03C"/>
+    <text x="464" y="344" font-family="Arial, Helvetica, DejaVu Sans, sans-serif"
           font-size="24" font-weight="600" letter-spacing="2"
           fill="#64748B">RYGGETIKETTER · VERIFIKAT · ARKIVINDEX</text>
   </g>
@@ -261,17 +276,30 @@ APP_LOGOTYP_PRINT_SVG_CONTENT = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def _is_legacy_v1_svg(path: Path) -> bool:
-    """True ENDAST om *path* är den oförändrade gamla v1-logotypen."""
+def _matches_hash_set(path: Path, known_hashes: frozenset) -> bool:
     try:
         raw = path.read_bytes()
     except OSError:
         return False
     digest = hashlib.sha256(raw).hexdigest()
-    if digest in _LEGACY_V1_SVG_HASHES:
+    if digest in known_hashes:
         return True
     normalized = hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
-    return normalized in _LEGACY_V1_SVG_HASHES
+    return normalized in known_hashes
+
+
+def _is_legacy_v1_svg(path: Path) -> bool:
+    """True ENDAST om *path* är en oförändrad tidigare inbyggd v1/v2-logotyp."""
+    return _matches_hash_set(path, _LEGACY_V1_SVG_HASHES)
+
+
+def _is_current_builtin_svg(path: Path) -> bool:
+    """True om *path* på disk är identisk med den inbyggda v3-SVG:n."""
+    try:
+        raw = path.read_bytes().replace(b"\r\n", b"\n")
+    except OSError:
+        return False
+    return raw == APP_LOGOTYP_SVG_CONTENT.encode("utf-8")
 
 
 def _write_if_missing(path: Path, content: str) -> bool:
@@ -287,7 +315,7 @@ def _write_if_missing(path: Path, content: str) -> bool:
 
 
 def write_print_vector_pdf(pdf_path: Path) -> bool:
-    """Skapar äkta CMYK-vektor-PDF av logotypen (100 % vektorbanor + text).
+    """Skapar äkta CMYK-vektor-PDF av logotypen v3 (100 % vektorbanor + text).
 
     Alla former ritas direkt i ReportLabs CMYK-färgrymd (noll raster-
     bilder!) så filen kan öppnas och redigeras direkt i Adobe Illustrator,
@@ -306,15 +334,16 @@ def write_print_vector_pdf(pdf_path: Path) -> bool:
 
         w_pt, h_pt = 140 * mm, 60 * mm
         c = Canvas(str(pdf_path), pagesize=(w_pt, h_pt), pageCompression=1)
-        c.setTitle("Pärmetikett Generator — CMYK Vektorlogotyp för tryck")
+        c.setTitle("Pärmetikett Generator — CMYK Vektorlogotyp v3 för tryck")
         c.setAuthor("Pärmetikett Generator")
         c.setSubject("Redigerbar CMYK-vektorlogotyp (symbol + ordmärke + skärmärken)")
 
         cmyk_navy = CMYKColor(0.85, 0.60, 0.20, 0.45)      # #1E3A5F
         cmyk_marine = CMYKColor(0.78, 0.48, 0.12, 0.22)    # #2C5282
-        cmyk_dark = CMYKColor(0.90, 0.68, 0.25, 0.58)      # #142842
+        cmyk_royal = CMYKColor(0.82, 0.52, 0.00, 0.00)     # #2563EB
+        cmyk_dark = CMYKColor(0.92, 0.70, 0.26, 0.62)      # #10233B
         cmyk_orange = CMYKColor(0.00, 0.42, 0.82, 0.00)    # #F6A03C
-        cmyk_amber = CMYKColor(0.08, 0.55, 0.88, 0.04)     # #D9822B
+        cmyk_amber = CMYKColor(0.06, 0.58, 0.95, 0.02)     # #D97706
         cmyk_silver = CMYKColor(0.18, 0.10, 0.07, 0.00)    # #CBD5E1
         cmyk_slate = CMYKColor(0.45, 0.30, 0.18, 0.10)     # #64748B
         cmyk_white = CMYKColor(0.00, 0.00, 0.00, 0.00)     # #FFFFFF
@@ -332,73 +361,87 @@ def write_print_vector_pdf(pdf_path: Path) -> bool:
                 c.line(cx, cy, cx, cy + dy)
         c.restoreState()
 
-        # 2. Vektorsymbol i äkta CMYK-kurvor (vänster sida)
+        # 2. Vektorsymbol v3 i äkta CMYK-kurvor (vänster sida)
         c.saveState()
-        sym_x, sym_y = 11 * mm, 8 * mm
-        scale = (44 * mm) / 512.0
+        sym_x, sym_y = 10 * mm, 7.5 * mm
+        scale = (45 * mm) / 512.0
         c.translate(sym_x, sym_y)
         c.scale(scale, scale)
 
         def _ry(svg_y: float, svg_h: float = 0.0) -> float:
             return 512.0 - svg_y - svg_h
 
-        # Registerflikar
+        # Registerflikar (3 trappade nivåer)
         c.setFillColor(cmyk_orange)
-        c.roundRect(384, _ry(120, 84), 48, 84, 12, stroke=0, fill=1)
+        c.roundRect(404, _ry(84, 96), 60, 96, 16, stroke=0, fill=1)
         c.setFillColor(cmyk_amber)
-        c.roundRect(384, _ry(180, 24), 48, 24, 8, stroke=0, fill=1)
+        c.roundRect(404, _ry(152, 28), 60, 28, 10, stroke=0, fill=1)
+        c.setFillColor(cmyk_royal)
+        c.roundRect(404, _ry(196, 84), 52, 84, 14, stroke=0, fill=1)
         c.setFillColor(cmyk_marine)
-        c.roundRect(384, _ry(224, 72), 40, 72, 10, stroke=0, fill=1)
+        c.roundRect(404, _ry(296, 76), 44, 76, 12, stroke=0, fill=1)
 
-        # Pärmrygg + ryggfals
+        # Pärmrygg + klotfals + metallsko
         c.setFillColor(cmyk_navy)
-        c.roundRect(88, _ry(32, 448), 316, 448, 28, stroke=0, fill=1)
+        c.roundRect(56, _ry(20, 472), 368, 472, 34, stroke=0, fill=1)
         c.setFillColor(cmyk_dark)
-        c.roundRect(88, _ry(32, 448), 46, 448, 20, stroke=0, fill=1)
+        c.roundRect(56, _ry(20, 472), 62, 472, 24, stroke=0, fill=1)
         c.setFillColor(cmyk_marine)
-        c.rect(132, _ry(40, 432), 4, 432, stroke=0, fill=1)
+        c.rect(116, _ry(28, 456), 6, 456, stroke=0, fill=1)
+        c.setFillColor(cmyk_silver)
+        c.roundRect(68, _ry(462, 24), 344, 24, 10, stroke=0, fill=1)
 
         # Etikettficka (vit + ram + orange toppband + klippmärken + streckkod)
         c.setFillColor(cmyk_white)
         c.setStrokeColor(cmyk_silver)
-        c.setLineWidth(3.0)
-        c.roundRect(152, _ry(68, 268), 224, 268, 16, stroke=1, fill=1)
+        c.setLineWidth(4.0)
+        c.roundRect(136, _ry(58, 292), 260, 292, 20, stroke=1, fill=1)
 
         c.setFillColor(cmyk_orange)
-        c.roundRect(172, _ry(88, 36), 184, 36, 8, stroke=0, fill=1)
+        c.roundRect(160, _ry(80, 44), 212, 44, 10, stroke=0, fill=1)
         c.setFillColor(cmyk_navy)
-        c.roundRect(188, _ry(101, 10), 96, 10, 5, stroke=0, fill=1)
+        c.roundRect(180, _ry(96, 12), 116, 12, 6, stroke=0, fill=1)
+        c.setFillColor(cmyk_white)
+        c.circle(346, 512.0 - 102.0, 8, stroke=0, fill=1)
+
+        # Klippmärken i vektor
+        c.setFillColor(cmyk_navy)
+        for rx, ry_top, rw, rh in (
+            (160, 140, 22, 6), (160, 140, 6, 22),
+            (350, 140, 22, 6), (366, 140, 6, 22),
+            (160, 320, 22, 6), (160, 304, 6, 22),
+            (350, 320, 22, 6), (366, 304, 6, 22),
+        ):
+            c.roundRect(rx, _ry(ry_top, rh), rw, rh, 2, stroke=0, fill=1)
 
         # Etikettrader i vektor
-        c.roundRect(188, _ry(164, 18), 152, 18, 6, stroke=0, fill=1)
+        c.roundRect(182, _ry(164, 22), 168, 22, 7, stroke=0, fill=1)
         c.setFillColor(cmyk_marine)
-        c.roundRect(204, _ry(194, 12), 120, 12, 5, stroke=0, fill=1)
-        c.setFillColor(cmyk_slate)
-        c.roundRect(216, _ry(218, 10), 96, 10, 5, stroke=0, fill=1)
+        c.roundRect(202, _ry(198, 16), 128, 16, 6, stroke=0, fill=1)
         c.setFillColor(cmyk_orange)
-        c.roundRect(224, _ry(242, 14), 80, 14, 5, stroke=0, fill=1)
+        c.roundRect(218, _ry(226, 16), 96, 16, 6, stroke=0, fill=1)
 
         # Streckkodsstavar i vektor
         c.setFillColor(cmyk_navy)
         for bx, bw in (
-            (196, 5), (206, 4), (215, 7), (227, 3), (236, 6), (248, 8),
-            (262, 4), (272, 6), (284, 7), (297, 4), (307, 6), (319, 7),
+            (186, 10), (204, 6), (218, 14), (240, 8),
+            (256, 16), (280, 8), (296, 12), (316, 10), (334, 12),
         ):
-            c.rect(bx, _ry(274, 24), bw, 24, stroke=0, fill=1)
+            c.roundRect(bx, _ry(262, 36), bw, 36, 2, stroke=0, fill=1)
 
         # Metallskott grepphål
         c.setFillColor(cmyk_dark)
-        c.circle(264, 512.0 - 404.0, 38, stroke=0, fill=1)
+        c.circle(266, 512.0 - 410.0, 42, stroke=0, fill=1)
         c.setFillColor(cmyk_silver)
-        c.circle(264, 512.0 - 402.0, 35, stroke=0, fill=1)
+        c.circle(266, 512.0 - 408.0, 38, stroke=0, fill=1)
         c.setFillColor(cmyk_white)
-        c.circle(264, 512.0 - 402.0, 29, stroke=0, fill=1)
+        c.circle(266, 512.0 - 408.0, 31, stroke=0, fill=1)
         c.setFillColor(cmyk_hole)
-        c.circle(264, 512.0 - 402.0, 22, stroke=0, fill=1)
+        c.circle(266, 512.0 - 408.0, 22, stroke=0, fill=1)
         c.restoreState()
 
         # 3. Redigerbar vektortypografi + CMYK-färgspecifikation
-        tx = 56 * mm
+        tx = 57 * mm
         c.setFillColor(cmyk_navy)
         c.setFont("Helvetica-Bold", 21)
         c.drawString(tx, 36 * mm, "PÄRMETIKETT")
@@ -407,7 +450,7 @@ def write_print_vector_pdf(pdf_path: Path) -> bool:
         c.drawString(tx, 29.5 * mm, "GENERATOR")
 
         c.setFillColor(cmyk_orange)
-        c.roundRect(tx, 26.2 * mm, 24 * mm, 1.4 * mm, 0.7 * mm, stroke=0, fill=1)
+        c.roundRect(tx, 26.2 * mm, 26 * mm, 1.4 * mm, 0.7 * mm, stroke=0, fill=1)
 
         c.setFillColor(cmyk_slate)
         c.setFont("Helvetica-Bold", 6.8)
@@ -418,7 +461,7 @@ def write_print_vector_pdf(pdf_path: Path) -> bool:
         for idx, (col, label) in enumerate((
             (cmyk_navy, "C85 M60 Y20 K45"),
             (cmyk_orange, "C0 M42 Y82 K0"),
-            (cmyk_marine, "C78 M48 Y12 K22"),
+            (cmyk_royal, "C82 M52 Y0 K0"),
         )):
             sx = tx + idx * 25 * mm
             c.setFillColor(col)
@@ -434,19 +477,59 @@ def write_print_vector_pdf(pdf_path: Path) -> bool:
 
 
 def _render_crisp_png(svg_path: Path, png_path: Path, size_px: int) -> bool:
-    """Renderar kvadratisk ikon-PNG med 3× supersampling + Lanczos."""
-    oversampled = max(size_px * 3, 256)
-    tmp_handle = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
-    tmp_handle.close()
-    tmp_path = Path(tmp_handle.name)
+    """Renderar kvadratisk ikon-PNG i minnet (4× supersampling + småikons-SVG)."""
+    import tempfile
+    oversampled = max(size_px * 4, 256)
+    use_small_svg = size_px <= 32 and _is_current_builtin_svg(svg_path)
+
+    raw_png: bytes = b""
+    mod = getattr(_LogoModule, "_pymupdf_module", lambda: None)()
+    if callable(mod):
+        mod = None  # mockad modul utan riktig PyMuPDF
+
+    if mod is not None and hasattr(mod, "open") and hasattr(mod, "Matrix"):
+        try:
+            if use_small_svg:
+                doc = mod.open(
+                    stream=APP_LOGOTYP_SMALL_SVG_CONTENT.encode("utf-8"),
+                    filetype="svg",
+                )
+            else:
+                doc = mod.open(str(svg_path))
+            page = doc.load_page(0)
+            scale = oversampled / max(page.rect.width or 512.0, 1.0)
+            pix = page.get_pixmap(
+                matrix=mod.Matrix(scale, scale), alpha=True, annots=False
+            )
+            raw_png = pix.tobytes("png")
+            doc.close()
+        except Exception:
+            raw_png = b""
+
+    if not raw_png:
+        tmp_handle = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
+        tmp_handle.close()
+        tmp_path = Path(tmp_handle.name)
+        try:
+            rendered = _LogoModule._render_with_pymupdf(
+                svg_path, str(tmp_path), oversampled
+            )
+            if rendered and tmp_path.is_file() and tmp_path.stat().st_size > 0:
+                raw_png = tmp_path.read_bytes()
+        except Exception:
+            raw_png = b""
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    if not raw_png:
+        return False
+
     try:
-        rendered = _LogoModule._render_with_pymupdf(
-            svg_path, str(tmp_path), oversampled
-        )
-        if not rendered or not tmp_path.is_file() or tmp_path.stat().st_size == 0:
-            return False
-        from PIL import Image
-        with Image.open(tmp_path) as src:
+        from PIL import Image, ImageFilter
+        with Image.open(io.BytesIO(raw_png)) as src:
             rgba = src.convert("RGBA")
             rgba.load()
         if rgba.size != (size_px, size_px):
@@ -455,41 +538,52 @@ def _render_crisp_png(svg_path: Path, png_path: Path, size_px: int) -> bool:
             except AttributeError:
                 resample = Image.LANCZOS
             rgba = rgba.resize((size_px, size_px), resample)
+            if size_px <= 128:
+                rgba = rgba.filter(
+                    ImageFilter.UnsharpMask(radius=0.65, percent=70, threshold=3)
+                )
         png_path.parent.mkdir(parents=True, exist_ok=True)
         rgba.save(png_path, format="PNG", optimize=True)
         return png_path.is_file() and png_path.stat().st_size > 0
     except Exception:
         return False
-    finally:
-        try:
-            tmp_path.unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 def _build_ico_from_pngs(assets_dir: Path, ico_path: Path) -> bool:
-    """Bygger äkta multi-size Windows .ico (16–256 px) ur PNG-ikonerna."""
+    """Bygger äkta multi-size Windows .ico där varje storlek använder sin skarpa PNG."""
     try:
         from PIL import Image
-        base_png = assets_dir / ICON_SIZES[512]
+        base_png = assets_dir / ICON_SIZES[256]
+        if not base_png.is_file():
+            base_png = assets_dir / ICON_SIZES[512]
         if not base_png.is_file():
             return False
         with Image.open(base_png) as src:
             master = src.convert("RGBA")
             master.load()
+        append_imgs = []
+        for s in ICO_EMBED_SIZES:
+            p = assets_dir / ICON_SIZES.get(s, "")
+            if p.is_file() and p != base_png:
+                with Image.open(p) as sub:
+                    im_s = sub.convert("RGBA")
+                    im_s.load()
+                    append_imgs.append(im_s)
         sizes = [(s, s) for s in ICO_EMBED_SIZES]
-        master.save(ico_path, format="ICO", sizes=sizes)
+        master.save(
+            ico_path, format="ICO", sizes=sizes, append_images=append_imgs
+        )
         return ico_path.is_file() and ico_path.stat().st_size > 0
     except Exception:
         return False
 
 
 def ensure_local_brand(assets_dir: Path) -> Dict[str, bool]:
-    """Ser till att appens brandfiler finns lokalt (skapa om de saknas).
+    """Ser till att appens brandfiler v3 finns lokalt (skapa om de saknas).
 
     SKRIVER ALDRIG ÖVER användarens egna/redigerade filer (§5b). Endast
-    om den gamla inbyggda v1-mallen (med svart-gradient-bugg) ligger
-    oförändrad på disk uppgraderas den automatiskt till skarpa v2.
+    om en oförändrad tidigare inbyggd v1/v2-mall ligger kvar på disk
+    uppgraderas den automatiskt till skarpa v3.
     """
     assets_dir = Path(assets_dir)
     created: Dict[str, bool] = {}
@@ -512,9 +606,20 @@ def ensure_local_brand(assets_dir: Path) -> Dict[str, bool]:
 
     # Redigerbart horisontellt tryckoriginal (SVG + CMYK-PDF)
     print_svg = assets_dir / APP_LOGOTYP_PRINT_SVG_NAME
-    created[APP_LOGOTYP_PRINT_SVG_NAME] = _write_if_missing(
-        print_svg, APP_LOGOTYP_PRINT_SVG_CONTENT
-    )
+    if print_svg.is_file() and _matches_hash_set(print_svg, _LEGACY_PRINT_SVG_HASHES):
+        try:
+            print_svg.write_text(
+                APP_LOGOTYP_PRINT_SVG_CONTENT, encoding="utf-8", newline="\n"
+            )
+            created[APP_LOGOTYP_PRINT_SVG_NAME] = True
+            upgraded_legacy = True
+        except OSError:
+            created[APP_LOGOTYP_PRINT_SVG_NAME] = False
+    else:
+        created[APP_LOGOTYP_PRINT_SVG_NAME] = _write_if_missing(
+            print_svg, APP_LOGOTYP_PRINT_SVG_CONTENT
+        )
+
     print_pdf = assets_dir / APP_LOGOTYP_PRINT_PDF_NAME
     if not print_pdf.exists() or upgraded_legacy:
         created[APP_LOGOTYP_PRINT_PDF_NAME] = write_print_vector_pdf(print_pdf)
@@ -522,7 +627,7 @@ def ensure_local_brand(assets_dir: Path) -> Dict[str, bool]:
         created[APP_LOGOTYP_PRINT_PDF_NAME] = False
 
     # PNG-ikoner (512..16 px) renderas ur SVG:n — bara om de saknas
-    # (eller om oförändrad v1-SVG nyss uppgraderades till v2).
+    # (eller om oförändrad v1/v2-SVG nyss uppgraderades till v3).
     if svg_path.is_file():
         for width_px, name in ICON_SIZES.items():
             png_path = assets_dir / name
@@ -587,6 +692,7 @@ __all__ = [
     "APP_LOGOTYP_PRINT_PDF_NAME",
     "APP_LOGOTYP_ICO_NAME",
     "APP_LOGOTYP_SVG_CONTENT",
+    "APP_LOGOTYP_SMALL_SVG_CONTENT",
     "APP_LOGOTYP_PRINT_SVG_CONTENT",
     "ICON_SIZES",
     "ICO_EMBED_SIZES",
