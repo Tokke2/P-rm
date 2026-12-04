@@ -132,16 +132,18 @@ def _coerce(key: str, value: Any) -> Any:
 
 
 def load_settings(path: Path = SETTINGS_PATH) -> Dict[str, Any]:
-    """Läser settings.json. Returnerar alltid en komplett dict."""
+    """Läser settings.json. Returnerar komplett dict och bevarar ev. egna nycklar."""
     result = dict(DEFAULT_SETTINGS)
     try:
         if path.is_file():
             with path.open("r", encoding="utf-8") as handle:
                 data = json.load(handle)
             if isinstance(data, dict):
-                for key in result:
-                    if key in data:
-                        result[key] = _coerce(key, data[key])
+                for key, val in data.items():
+                    if key in DEFAULT_SETTINGS:
+                        result[key] = _coerce(key, val)
+                    else:
+                        result[key] = val
         _LoggModule.logg.resolve_error("SETTINGS_READ")
     except (OSError, ValueError, TypeError) as exc:
         print(f"[Inställningar] Kunde inte läsa {path.name}: {exc}")
@@ -150,9 +152,23 @@ def load_settings(path: Path = SETTINGS_PATH) -> Dict[str, Any]:
 
 
 def save_settings(settings: Dict[str, Any], path: Path = SETTINGS_PATH) -> bool:
-    """Sparar inställningar atomiskt + uppdaterar intern backup (.bak)."""
+    """Sparar inställningar atomiskt + bevarar lokala nycklar + uppdaterar .bak."""
     try:
+        extra: Dict[str, Any] = {}
+        if path.is_file():
+            try:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(existing, dict):
+                    for k, v in existing.items():
+                        if k not in DEFAULT_SETTINGS:
+                            extra[k] = v
+            except Exception:
+                pass
+        for k, v in settings.items():
+            if k not in DEFAULT_SETTINGS:
+                extra[k] = v
         data = {key: _coerce(key, settings.get(key)) for key in DEFAULT_SETTINGS}
+        data.update(extra)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{path.name}.tmp")
         with tmp.open("w", encoding="utf-8") as handle:

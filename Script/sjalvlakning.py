@@ -1,5 +1,5 @@
 # Fil: Script/sjalvlakning.py — Självläkande motor, stabilitets- & säkerhetsvakt
-# © Copyright Rickard Längkvist - All rights reserved
+# © Copyright Tokke2 - All rights reserved
 #
 # Tvåskiktad självläkning (v1.18.0):
 #   1. LOKAL SJÄLVLÄKNING (millisekunder vid varje appstart + på begäran):
@@ -285,7 +285,7 @@ def heal_settings_and_paths(
             changed = True
             actions.append(f"korrigerade verifikat_year ({fixed_y})")
 
-    # Smart omlänkning om programmappen flyttats (t.ex. C:\ → D:\Program\Pärm)
+    # Smart omlänkning om programmappen flyttats till en ny mapp/enhet
     logo_raw = str(data.get("last_logo_path", "") or "").strip()
     if logo_raw and not Path(logo_raw).is_file():
         fname = Path(logo_raw).name
@@ -299,13 +299,6 @@ def heal_settings_and_paths(
             data["last_logo_path"] = str(relocated)
             changed = True
             actions.append(f"länkade om flyttad logotyp: {fname}")
-
-    # Rensa död Inkscape-pekare om Inkscape avinstallerats/flyttats
-    ink_raw = str(data.get("inkscape_path", "") or "").strip()
-    if ink_raw and not Path(ink_raw).is_file():
-        data["inkscape_path"] = ""
-        changed = True
-        actions.append("rensade saknad Inkscape-sökväg (fallback PyMuPDF aktiv)")
 
     if changed:
         SettingsModule.save_settings(data, s_path)

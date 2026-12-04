@@ -103,7 +103,7 @@ class SkaparVerifieringTests(unittest.TestCase):
                                 f"bara {100*w/bredd_pt:.0f}% av bredden")
 
     def test_normal_wide_logo_draws_98pct(self) -> None:
-        """Regression: Tadega-lik bred logotyp (5.9:1) ritas ~full
+        """Regression: bred logotyp (5.9:1) ritas ~full
         bredd i verifikatet (v1.15.4-åter-vakt)."""
         import io
         from PIL import Image, ImageDraw, ImageFont
@@ -118,7 +118,7 @@ class SkaparVerifieringTests(unittest.TestCase):
             )
         except Exception:
             font = ImageFont.load_default()
-        ImageDraw.Draw(img).text((5, 5), "TADEGA AB", font=font,
+        ImageDraw.Draw(img).text((5, 5), "EXEMPEL AB", font=font,
                                  fill=(0, 0, 0, 255))
         bredd_pt = 57 * mm
         c = Canvas("/tmp/wide.pdf", pagesize=(595.27, 841.89))

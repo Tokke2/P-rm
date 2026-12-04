@@ -1,6 +1,6 @@
 # Fil: Script/logotyp.py — Logotyphantering (PDF / SVG / EPS / AI / raster)
 # Plats: Script/logotyp.py
-# © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
+# © Copyright Tokke2 {get_copyright_year()} - All rights reserved
 #
 # Denna modul är "single source of truth" för inläsning av logotyper.
 # label.py och folder.py delegerar hit, så konverteringslogiken finns bara
@@ -68,7 +68,7 @@ def get_copyright_year() -> int:
 def get_copyright_notice() -> str:
     """Returnerar komplett copyright-text med dynamiskt år."""
     return (
-        f"© Copyright Rickard Längkvist {get_copyright_year()} "
+        f"© Copyright Tokke2 {get_copyright_year()} "
         f"- All rights reserved"
     )
 

@@ -222,7 +222,7 @@ class AktaVektorPdfTests(unittest.TestCase):
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80">'
             '<rect x="4" y="10" width="48" height="60" rx="8" fill="#1E3A5F"/>'
             '<text x="68" y="54" font-family="sans-serif" font-size="38" '
-            'font-weight="bold" fill="#1E3A5F">TADEGA AB</text></svg>',
+            'font-weight="bold" fill="#1E3A5F">EXEMPEL AB</text></svg>',
             encoding="utf-8",
         )
         vlogo = LogoModule.load_vector_logo(str(svg_path))
@@ -244,7 +244,7 @@ class AktaVektorPdfTests(unittest.TestCase):
         doc = pymupdf.open(str(pdf_path))
         try:
             txt = doc[0].get_text()
-            self.assertIn("TADEGA AB", txt)
+            self.assertIn("EXEMPEL AB", txt)
             self.assertIn("VERIFIKAT", txt)
             self.assertEqual(len(doc[0].get_images()), 0)
         finally:

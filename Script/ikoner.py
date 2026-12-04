@@ -1,5 +1,5 @@
 # Fil: Script/ikoner.py — Skarpa duotone-vektorikoner för hela GUI:t
-# © Copyright Rickard Längkvist - All rights reserved
+# © Copyright Tokke2 - All rights reserved
 #
 # Enhetligt ikonsystem i appens brandpalett (djupblå #1E3A5F + accent
 # #F6A03C) på 24×24 pixel-grid. Alla ikoner är rena redigerbara SVG:er:

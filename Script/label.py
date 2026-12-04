@@ -1,6 +1,6 @@
 # Fil: label.py — Etikett-ritlogik med dynamisk anpassning av logotyp och text
 # Plats: Script/label.py
-# © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
+# © Copyright Tokke2 {get_copyright_year()} - All rights reserved
 #
 # Ritlogik för rygg-, index- och verifikatetiketter. Inläsning och
 # konvertering av logotyper delegeras till Script/logotyp.py (single source
@@ -96,7 +96,7 @@ def get_copyright_year() -> int:
 
 def get_copyright_notice() -> str:
     return (
-        f"© Copyright Rickard Längkvist {get_copyright_year()} "
+        f"© Copyright Tokke2 {get_copyright_year()} "
         f"- All rights reserved"
     )
 

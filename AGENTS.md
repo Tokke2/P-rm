@@ -54,6 +54,12 @@ appens teknik (se §12).
   2. Skapa/uppdatera release som innehåller **exakt** den pushade koden.
   3. Markera releasen som **Latest**.
 * En release som inte speglar senaste koden är alltid ett **fel**.
+* **Kort text på Release-sidan & i `README.md` (HÅRD, v1.18.1):** håll både
+  GitHub Release-beskrivningen och `README.md` **korta och koncisa** — inga
+  långa textmassor eller historiska changelog-väggar.
+* **Inga personuppgifter i git eller release (HÅRD, v1.18.1):** inga
+  personnamn, kund-/företagsnamn eller privata lokala sökvägar får någonsin
+  finnas i spårade filer eller release-noter.
 * Versionshöjning: patch för buggfixar, minor för ny funktionalitet,
   major vid breaking change.
 * **Driftnotis (sandlåda):** uppladdning till `uploads.github.com` är
@@ -110,6 +116,13 @@ appens teknik (se §12).
   bort av uppdateringen bara för att release saknar den. Appen skapar
   settings lokalt om den saknas och reparerar från intern backup vid
   korrupt fil (atomisk sparning).
+* **Uppdatering rör ALDRIG lokalt sparade uppgifter (HÅRD, v1.18.1):**
+  `Script/updater.py` (`is_protected_local_path`, `PROTECTED_LOCAL_EXTS`,
+  `SKIP_DIRS`, `SKIP_FILES` samt manifest-styrda `to_remove`) får **aldrig**
+  skriva över eller radera appens lokalt sparade uppgifter (`settings.json`,
+  egna `.json`/`.csv`/`.db`/`.ini`/`.lnk`/bilder/PDF, `Logotyp/`, `Profiler/`,
+  `Loggar/`, `export/`, `assets/`, `data/` eller lokala filer som ej ingick
+  i föregående `RELEASE_MANIFEST.json`).
 * `.gitignore` ska alltid täcka: `assets/ Loggar/ Logotyp/ Profiler/
   export/ Uppdatering_backup/ __pycache__/ *.py[cod] settings.json*`.
   Vakttester på `git ls-files` förbjuder avvikelser.

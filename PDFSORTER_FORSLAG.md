@@ -7,8 +7,8 @@ chattmeddelande läggs en ny batch med **10 helt nya förslag** — aldrig
 > **Städad 2026-11-25:** de gamla v1.0.0-raderna är borttagna. Filen började
 > om ren (filen fanns inte i detta repo tidigare).
 
-**Räknare:** batch #4 visad 2026-12-01 (≥10 nya chattmeddelanden sedan
-batch #3) — nästa batch (10 helt nya förslag, ej återbrukade) visas
+**Räknare:** batch #5 visad 2026-12-04 (≥10 nya chattmeddelanden sedan
+batch #4) — nästa batch (10 helt nya förslag, ej återbrukade) visas
 efter 10 chattmeddelanden därefter. Båda listtyperna (10-batchen och
 25-förslagslistan) ska alltid även **skrivas i chatten** (AGENTS.md §6).
 
@@ -121,7 +121,7 @@ Batch #3 — helt nya förslag, inget återbrukat från 25-listan eller batch #1
 
 ---
 
-## Aktiv batch — #4 (2026-12-01) · 10 nya förslag
+## Arkiverad batch — #4 (2026-12-01) · 10 nya förslag
 
 Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2/#3:
 
@@ -137,6 +137,25 @@ Helt nya förslag — inget återbrukat från 25-listan eller batch #1/#2/#3:
 | 8 | Danska + finska månadsnamn | Verifikat-språken utökas till 5 (se/en/no + da/fi). |
 | 9 | Skrivarkontroll före direktutskrift | Varning om standardskrivaren är offline/pausad innan "Skriv ut direkt". |
 | 10 | Månadssamling-PDF | Samlar månadens alla skapade PDF:er i EN A4-samling med innehållsförteckning först. |
+
+---
+
+## Aktiv batch — #5 (2026-12-04) · 10 nya förslag
+
+Helt nya förslag — inget återbrukat från 25-listan eller batch #1–#4:
+
+| # | Förslag | Beskrivning |
+|---|---------|-------------|
+| 1 | Brutet räkenskapsår i verifikat | Välj valfri startmånad (t.ex. maj–april eller sep–aug) för bolag med brutet räkenskapsår. |
+| 2 | Dubbelsidig rygglapp (fram- & insida) | Valfri baksida på pärmetiketten med innehållslista som syns genom plastfickans insida. |
+| 3 | Lokal säkerhetskopiering i ett klick (ZIP) | Exportera/återställ alla lokala inställningar, profiler och logotyper som ett lokalt `.zip`-paket inför datorbyte. |
+| 4 | Automatisk versal-/titelformatering | Val per etikett att automatiskt formatera inmatad text som `VERSALER`, `Titelstil` eller trimmad text. |
+| 5 | Etikettark-läge (självhäftande pärmark) | Stöd för färdigstansade självhäftande pärmetikettark (utan egna klipplinjer) utöver vanligt A4. |
+| 6 | Ångra / Gör om för etikettlistan | Snabbhistorik som återställer senast raderade eller rensade etikettrader med ett klick. |
+| 7 | Valbar dekorram innanför klippkanten | Tunn ram eller avrundad innerlinje runt etiketten för tydligare pärmryggar. |
+| 8 | Räkenskapsårs-intervall på etiketten | Automatisk datumrad under rubriken (t.ex. `2026-01-01 – 2026-12-31`) styrd av valt år. |
+| 9 | Klistra in flerradig lista direkt i rader | Kopiera flera rader från Urklipp och fördela dem automatiskt till Etikett 1..N i ett steg. |
+| 10 | Linjerade reservetiketter på lediga rutor | Fyll ut oanvända platser på A4-arket med linjerade reservetiketter för handskrift så inget papper slösas. |
 
 ---
 

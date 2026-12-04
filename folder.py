@@ -1,5 +1,5 @@
 # Fil: folder.py — Pärmetikett Generator i Qt6 (PySide6)
-# © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
+# © Copyright Tokke2 {get_copyright_year()} - All rights reserved
 #
 # ERSÄTTER tkinter-GUI:t (v1.6.0): detta är nu appens ENDASTE gränssnitt,
 # byggt på Qt6 med samma layout som tidigare:
@@ -566,8 +566,8 @@ AUTO-START (§9):
 
 SUPPORT (voluntary — the app is free, ad-free):
   • Right-click the window → '💖 Support Pärmetikett Generator…'
-  • Donate via PayPal (paypal.me/Rickard3dPrint) or buy a coffee
-    via Ko-fi (ko-fi.com/tokke2) — opens in your web browser
+  • Donate via PayPal or buy a coffee via Ko-fi — opens in your
+    web browser
   • The app never handles card or payment details
 
 SCREEN & SHARPNESS (§11):
@@ -634,10 +634,9 @@ AUTOSTART (§9):
 STÖD (frivilligt — appen är gratis och reklamfri):
   • Högerklicka på fönstret → '💖 Stöd Pärmetikett Generator…'
     eller menyn 'Hjälp & Stöd'
-  • Donera via PayPal (paypal.me/Rickard3dPrint) eller bjud på en
-    kaffe via Ko-fi (ko-fi.com/tokke2) — länken öppnas i din
-    standardwebbläsare; kontrollera mottagare och belopp hos
-    betaltjänsten innan du bekräftar
+  • Donera via PayPal eller bjud på en kaffe via Ko-fi — länken
+    öppnas i din standardwebbläsare; kontrollera mottagare och
+    belopp hos betaltjänsten innan du bekräftar
   • Appen hanterar inga kort- eller betalningsuppgifter
   • Hjälp till utan att donera: ge stjärna på GitHub, rapportera
     fel/förslag (Issues), dela projektet — se SUPPORT.md
@@ -667,7 +666,7 @@ def get_copyright_year() -> int:
 
 def get_copyright_notice() -> str:
     return (
-        f"© Copyright Rickard Längkvist {get_copyright_year()} "
+        f"© Copyright Tokke2 {get_copyright_year()} "
         f"- All rights reserved"
     )
 

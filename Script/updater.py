@@ -50,9 +50,18 @@ BACKUP_DIR = APP_ROOT / "Uppdatering_backup"
 SKIP_DIRS = {
     "__pycache__", ".git", ".venv", "venv",
     "Loggar", "Logotyp", "Profiler", "export", "assets",
+    "data", "egna", "local",
     "Uppdatering_backup",
 }
 SKIP_FILES = {"settings.json", "settings.json.bak", "settings.json.tmp"}
+PROTECTED_LOCAL_EXTS = frozenset({
+    ".json", ".jsonl", ".bak", ".ini", ".cfg", ".toml",
+    ".db", ".sqlite", ".sqlite3",
+    ".csv", ".tsv", ".xlsx", ".xls",
+    ".lnk", ".log",
+    ".pdf", ".svg", ".png", ".jpg", ".jpeg", ".ico",
+    ".eps", ".ai", ".bmp", ".tif", ".tiff", ".webp",
+})
 
 INFO_TIMEOUT = 15
 DOWNLOAD_TIMEOUT = 120
@@ -374,10 +383,31 @@ def _hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def is_protected_local_path(rel_posix: str) -> bool:
+    """True om sökvägen tillhör lokalt sparade app-/användaruppgifter som
+    ALDRIG får skrivas över eller raderas vid uppdatering."""
+    norm = str(rel_posix or "").replace("\\", "/").strip("/")
+    if not norm:
+        return True
+    parts = [p for p in norm.split("/") if p]
+    if any(part in SKIP_DIRS for part in parts):
+        return True
+    name = parts[-1]
+    if name in SKIP_FILES:
+        return True
+    if norm == MANIFEST_NAME:
+        return False
+    suffix = Path(name).suffix.lower()
+    if suffix in PROTECTED_LOCAL_EXTS:
+        return True
+    return False
+
+
 def build_file_hashes(root: Path) -> Dict[str, str]:
     """sha256 för alla hanterade filer (relativ posix-sökväg → hash).
 
-    Användardata (SKIP_DIRS/SKIP_FILES) inkluderas aldrig.
+    Lokalt sparade användaruppgifter (SKIP_DIRS, SKIP_FILES och
+    PROTECTED_LOCAL_EXTS) inkluderas aldrig.
     """
     root = Path(root)
     hashes: Dict[str, str] = {}
@@ -385,12 +415,25 @@ def build_file_hashes(root: Path) -> Dict[str, str]:
         if not path.is_file():
             continue
         rel = path.relative_to(root)
-        if any(part in SKIP_DIRS for part in rel.parts):
+        rel_posix = rel.as_posix()
+        if is_protected_local_path(rel_posix):
             continue
-        if path.name in SKIP_FILES:
-            continue
-        hashes[rel.as_posix()] = _hash_file(path)
+        hashes[rel_posix] = _hash_file(path)
     return hashes
+
+
+def _read_manifest_tracked_set(root: Path) -> Optional[set]:
+    manifest_path = Path(root) / MANIFEST_NAME
+    if not manifest_path.is_file():
+        return None
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sha = data.get("sha256", {})
+        if isinstance(sha, dict) and sha:
+            return set(sha.keys()) | {MANIFEST_NAME}
+    except Exception:
+        pass
+    return None
 
 
 def compare_files(
@@ -399,16 +442,28 @@ def compare_files(
     """Skillnaden mellan appen och releasen (REQ-K4: filnamn + innehåll).
 
     Returnerar {to_update, to_add, to_remove, unchanged} — endast
-    hanterade filer (användardata hoppas över).
+    hanterade programfiler. Lokala filer som användaren själv skapat
+    (och som inte ingick i föregående RELEASE_MANIFEST.json) raderas ALDRIG.
     """
     current = build_file_hashes(current_root)
     release = build_file_hashes(release_root)
+    previously_tracked = _read_manifest_tracked_set(current_root)
+
     to_update = sorted(
         rel for rel, sha in release.items()
         if rel in current and current[rel] != sha
+        and not is_protected_local_path(rel)
     )
-    to_add = sorted(rel for rel in release if rel not in current)
-    to_remove = sorted(rel for rel in current if rel not in release)
+    to_add = sorted(
+        rel for rel in release
+        if rel not in current and not is_protected_local_path(rel)
+    )
+    to_remove = sorted(
+        rel for rel in current
+        if rel not in release
+        and not is_protected_local_path(rel)
+        and (previously_tracked is None or rel in previously_tracked)
+    )
     unchanged = sorted(
         rel for rel, sha in release.items()
         if rel in current and current[rel] == sha
@@ -564,11 +619,23 @@ def apply_update(
     current_root = Path(current_root)
     release_root = Path(release_root)
 
-    for rel in (
-        list(diff["to_update"])
-        + list(diff["to_add"])
-        + list(diff["to_remove"])
-    ):
+    safe_to_update = [
+        rel for rel in diff["to_update"] if not is_protected_local_path(rel)
+    ]
+    safe_to_add = [
+        rel for rel in diff["to_add"] if not is_protected_local_path(rel)
+    ]
+    safe_to_remove = [
+        rel for rel in diff["to_remove"] if not is_protected_local_path(rel)
+    ]
+    safe_diff = {
+        "to_update": safe_to_update,
+        "to_add": safe_to_add,
+        "to_remove": safe_to_remove,
+        "unchanged": list(diff.get("unchanged", [])),
+    }
+
+    for rel in safe_to_update + safe_to_add + safe_to_remove:
         if not _is_safe_relpath(rel, current_root):
             return {
                 "ok": False, "verified": False,
@@ -576,36 +643,42 @@ def apply_update(
                 "backed_up": 0, "copied": 0, "removed": 0,
             }
 
-    changed = list(diff["to_update"]) + list(diff["to_remove"])
+    changed = safe_to_update + safe_to_remove
     backed_up = _backup_files(current_root, changed)
 
     copied = 0
     removed = 0
     try:
         # 1) Applicera: ändra/lägg till (atomiskt per fil).
-        for rel in list(diff["to_update"]) + list(diff["to_add"]):
+        for rel in safe_to_update + safe_to_add:
             source = release_root / rel
             dest = current_root / rel
             _atomic_copy2(source, dest)
             copied += 1
-        # 2) Applicera: radera utgångna filer.
-        for rel in diff["to_remove"]:
+        # 2) Applicera: radera utgångna programfiler.
+        for rel in safe_to_remove:
             target = current_root / rel
             if target.is_file():
                 target.unlink()
                 removed += 1
     except OSError as exc:
-        _rollback_from_backup(current_root, diff)
+        _rollback_from_backup(current_root, safe_diff)
         return {
             "ok": False, "verified": False,
             "fel": f"Skrivfel under uppdatering ({exc}) — rollback genomförd.",
             "backed_up": backed_up, "copied": copied, "removed": removed,
         }
 
-    # 3) Verifiera — filuppsättning + hash ska exakt matcha releasen.
-    verified = build_file_hashes(current_root) == build_file_hashes(release_root)
+    # 3) Verifiera — alla release-filer ska matcha exakt och utgångna vara borta,
+    # samtidigt som eventuella lokala användarfiler i current_root tillåts vara kvar.
+    current_hashes = build_file_hashes(current_root)
+    release_hashes = build_file_hashes(release_root)
+    verified = (
+        all(current_hashes.get(rel) == sha for rel, sha in release_hashes.items())
+        and all(rel not in current_hashes for rel in safe_to_remove)
+    )
     if not verified:
-        _rollback_from_backup(current_root, diff)
+        _rollback_from_backup(current_root, safe_diff)
         return {
             "ok": False, "verified": False,
             "fel": "Verifiering misslyckades — rollback genomförd.",
@@ -910,12 +983,12 @@ def _run_update_locked(
 __all__ = [
     "REPO", "API_BASE", "CODELOAD_BASE", "ALLOWED_HOSTS",
     "APP_ROOT", "VERSION_PATH", "MANIFEST_NAME",
-    "BACKUP_DIR", "SKIP_DIRS", "SKIP_FILES",
+    "BACKUP_DIR", "SKIP_DIRS", "SKIP_FILES", "PROTECTED_LOCAL_EXTS",
     "UpdaterError",
     "read_installed_version", "parse_version", "is_newer_release",
     "get_latest_release_info", "download_release_archive",
     "extract_archive", "verify_manifest", "verify_local_manifest",
-    "build_file_hashes", "compare_files",
+    "is_protected_local_path", "build_file_hashes", "compare_files",
     "apply_update", "check_for_new_release", "run_update",
     "cleanup_inactive_files",
     "next_midnight_delay", "auto_update", "CATCHUP_WINDOW_MIN",

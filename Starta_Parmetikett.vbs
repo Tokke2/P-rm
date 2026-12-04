@@ -1,5 +1,5 @@
 ' Starta_Parmetikett.vbs — Pärmetikett Generator UTAN terminalfönster
-' © Copyright Rickard Längkvist - All rights reserved
+' © Copyright Tokke2 - All rights reserved
 '
 ' Dubbelklicka på denna fil så startar appen med pythonw.exe (dolt
 ' fönster, stil 0) — INGET terminalfönster visas. Filen hittar sin

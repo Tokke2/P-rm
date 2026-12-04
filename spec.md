@@ -4,11 +4,31 @@
 
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
-  © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.32 — Sammanslagen & uppdaterad
-  Senast uppdaterad: 2026-12-02
+  © Copyright Tokke2 {get_copyright_year()} - All rights reserved
+  Specifikation v7.33 — Sammanslagen & uppdaterad
+  Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.33 — ÄNDRINGAR (2026-12-04, v1.18.1 — kort README/release + 0 personuppgifter + skyddad lokal data)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "inte alls så mycket textr på relese sidan eller
+    readme, ta bort alla personuppgifter från relesen och git, ska ej
+    skriva över appens lokalt sparade uppgifter vid updater9ing".
+  · KORTFATTAD TEXT: README.md trimmad från ~850 rader till ~42 korta,
+    tydliga rader; GitHub Release-noterna nedbantade till 5 korta rader.
+  · NOLL PERSONUPPGIFTER: alla personnamn och kund-/företagsnamn samt
+    lokala maskinsökvägar borttagna ur hela git-trädet och releasen;
+    automatiskt vakttest skannar samtliga git ls-files.
+  · SKYDDAD LOKAL DATA VID UPPDATERING (§4 bakåtkomp.):
+    updater.PROTECTED_LOCAL_EXTS + updater.is_protected_local_path() +
+    manifest-medveten compare_files()/apply_update() garanterar att inga
+    lokalt sparade filer (.json, .bak, .lnk, .csv, .db, .ini, bilder/PDF,
+    Loggar/, Logotyp/, Profiler/, export/, assets/, data/ eller egna filer
+    utanför föregående manifest) någonsin skrivs över eller raderas vid
+    uppdatering. settings_store.load_settings/save_settings bevarar alla
+    egna nycklar; sjalvlakning raderar aldrig sparad inkscape_path.
+  · BATCH #5 (10-meddelanderegeln, AGENTS.md §6) tillagd i PDFSORTER_FORSLAG.md.
+-->
   v7.32 — ÄNDRINGAR (2026-12-02, v1.18.0 — release-städning + självläkning + säkerhet & stabilitet)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "rensa uypp i reölese sidan, och gör om relesen med
@@ -92,7 +112,7 @@
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "i verifikat ska standarden vara 2 lappar per
     månad" (screenshot bekräftar: logotypen syns nu i PDF:erna —
-    Tadega AB ovanför VERIFIKAT/AUG/2/2026).
+    företagslogotyp ovanför VERIFIKAT/AUG/2/2026).
   · NYTT: accent-knapp "🧾 Skapa STANDARD (2 / månad)" FÖRST i
     Verifikat-rutan → create_verifikat_pdf(2) (ALLTID exakt 2,
     oavsett fältet); "Skapa valt antal / månad" (fält-styrd) och
@@ -122,7 +142,7 @@
   v7.27 — ÄNDRINGAR (2026-12-02, v1.16.1 — BÅDA-varning + startlogotyp-logg)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDAR-RAPPORT (screenshot: VERSION.txt 1.16.0 ✓, konsol visar
-    Tadega_AB.svg LÄST 474×80 + "Kunde inte läsa: Tadega AB.svg" — TVÅ
+    Exempel_AB.svg LÄST 474×80 + "Kunde inte läsa: Exempel AB.svg" — TVÅ
     filer, en fungerar): "varför funkar ej logotyp?" + verifikat utan
     logotyp.
   · KONSOL-KOLL: 8 Illustrator-SVG-funktioner (xlink/use, tspan,
@@ -192,7 +212,7 @@
 -->
   v7.23 — ÄNDRINGAR (2026-12-01, v1.15.6 — riktiga SVG:er bevisade + transparent-vakt)
   ───────────────────────────────────────────────────────────────
-  · ANVÄNDAR-RAPPORT (screenshot: Illustrator med Tadega_AB.svg öppen +
+  · ANVÄNDAR-RAPPORT (screenshot: Illustrator med Exempel_AB.svg öppen +
     Utforskare: samtliga filer typ "SVG-fil" 7–12.8 kB): "dessa
     logotyper används — kolla varför dom inte funkar".
   · KORREKTUR: v1.15.5:s HTML-diagnos baserades på feltolkning av
@@ -200,7 +220,7 @@
     behålls (den triggas bara på verklig HTML).
   · EXPERIMENT (bevis): MuPDF renderar <text>, CSS-klasser, viewBox
     utan w/h, stroke-utan-fill och use/defs OK (pixelandel mätt).
-  · ÄNDE-TILL-ÄNDE: tadega-lik SVG → appens laddare (590×78) →
+  · ÄNDE-TILL-ÄNDE: bred företags-SVG → appens laddare (590×78) →
     verifikat-ritning → PDF-pixelanalys: logotyp-zon 23 577 mörka px,
     text-zon 12 476 → BÅDA synliga i v1.15.4/5-kod. Användarens tomma
     PDF:er skapades med äldre versioner (1.15.0–1.15.3).
@@ -235,7 +255,7 @@
     centrerade rader; NY _fit_lines (gemensam font: breddaste raden
     fyller bredden + alla rader fyller höjden); text_line_count =
     antal \\n-rader (logotypen storlekssätts rätt ovanför blocket).
-  · ROTORSAK 2: Tadega-logotypen nästan VIT → osynlig på vit etikett
+  · ROTORSAK 2: företagslogotypen nästan VIT → osynlig på vit etikett
     när logo_contrast-kryssrutan av. FIX: inverse-kontrast (vit
     logotyp → mörk baksida #1E3A5F) gäller ALLTID; kryssrutan styr
     endast den vita baksidan för mörka logotyper. logo_contrast
@@ -998,7 +1018,7 @@
       # datetime.now().year
 
     get_copyright_notice() -> str
-      # "© Copyright Rickard Längkvist <år> - All rights reserved"
+      # "© Copyright Tokke2 <år> - All rights reserved"
 
     _get_out_path(filename: str) -> Path
       # Delegerar till LabelModule.get_export_path(filename).

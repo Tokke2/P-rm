@@ -1,5 +1,5 @@
 # Fil: Script/appbrand.py — Appens brandfiler & redigerbara tryckvektorer
-# © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
+# © Copyright Tokke2 {get_copyright_year()} - All rights reserved
 #
 # RENT REPO/RELEASE (v1.10.2, §5b): git och release innehåller INGA
 # logotyper eller annan lokal data. Appen skapar själv sina brandfiler

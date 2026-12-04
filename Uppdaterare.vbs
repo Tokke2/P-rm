@@ -1,5 +1,5 @@
 ' Uppdaterare.vbs — Pärmetikett Generator: updaterare när appen EJ startar
-' © Copyright Rickard Längkvist - All rights reserved
+' © Copyright Tokke2 - All rights reserved
 '
 ' Dubbelklicka på denna fil om appen inte startar: updateraren
 ' (Script\updater.py — REQ-K4 filjämförelse mot Latest-release) körs

@@ -40,10 +40,10 @@ class RapportInnehallTests(unittest.TestCase):
                 "gui_language": "sv",
             },
             logg=self.logg,
-            logo_name="Tadega_AB.svg",
+            logo_name="Exempel_AB.svg",
             inkscape_path="",
-            export_folder="D:/Program/Pärm/export",
-            logotyp_files=["Tadega_AB.svg (7 kB)", "Trasig.svg (1 kB)"],
+            export_folder="export",
+            logotyp_files=["Exempel_AB.svg (7 kB)", "Trasig.svg (1 kB)"],
         )
 
     def test_markers_present(self) -> None:
@@ -57,7 +57,7 @@ class RapportInnehallTests(unittest.TestCase):
             "label_type = rygg_tjock",
             "verifikat_per_month = 2",
             "=== LOGOTYP ===",
-            "Tadega_AB.svg",
+            "Exempel_AB.svg",
             "Inkscape: ej kopplad (valfri)",
             "=== AKTIVA FEL (felloggen) — 1 st ===",
             "LOGO_LOAD",

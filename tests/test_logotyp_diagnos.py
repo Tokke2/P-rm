@@ -17,7 +17,7 @@ from Script import label as LabelModule  # noqa: E402
 from Script import logotyp as LogoModule  # noqa: E402
 
 HTML_SIDAN = (
-    "<!DOCTYPE html><html><head><title>Tadega</title></head>"
+    "<!DOCTYPE html><html><head><title>Exempel</title></head>"
     "<body><img src=\"bild.png\"></body></html>"
 )
 RIKTIG_SVG = (
@@ -109,10 +109,10 @@ class DiagnosTests(unittest.TestCase):
     def test_illustrator_style_text_svg_loads(self) -> None:
         """Illustrator-stil: svart <text>, transparent bakgrund, bold."""
         path = self._file(
-            "tadega.svg",
+            "exempel.svg",
             '<svg xmlns="http://www.w3.org/2000/svg" width="200" '
             'height="60"><text x="5" y="45" font-family="Arial" '
-            'font-size="40" font-weight="bold" fill="#000">TADEGA AB'
+            'font-size="40" font-weight="bold" fill="#000">EXEMPEL AB'
             "</text></svg>",
         )
         img = LogoModule.load_and_resize_logo(str(path))
@@ -146,7 +146,7 @@ class SkuggaTests(unittest.TestCase):
         """ANVÄNDAR-FALLET: svart text, transparent bg — ALDRIG 'light'."""
         img = self.Image.new("RGBA", (590, 78), (0, 0, 0, 0))
         self.ImageDraw.Draw(img).text(
-            (5, 20), "TADEGA AB", font=self.font, fill=(0, 0, 0, 255)
+            (5, 20), "EXEMPEL AB", font=self.font, fill=(0, 0, 0, 255)
         )
         self.assertEqual(LogoModule.estimate_logo_shade(img), "dark")
 
@@ -157,7 +157,7 @@ class SkuggaTests(unittest.TestCase):
     def test_white_bg_with_dark_text_is_mixed(self) -> None:
         img = self.Image.new("RGBA", (200, 60), (255, 255, 255, 255))
         self.ImageDraw.Draw(img).text(
-            (5, 12), "TADEGA", font=self.font, fill=(0, 0, 0, 255)
+            (5, 12), "EXEMPEL", font=self.font, fill=(0, 0, 0, 255)
         )
         self.assertEqual(LogoModule.estimate_logo_shade(img), "mixed")
 
@@ -174,7 +174,7 @@ class SkuggaTests(unittest.TestCase):
         import pymupdf
         img = self.Image.new("RGBA", (590, 78), (0, 0, 0, 0))
         self.ImageDraw.Draw(img).text(
-            (5, 20), "TADEGA AB", font=self.font, fill=(0, 0, 0, 255)
+            (5, 20), "EXEMPEL AB", font=self.font, fill=(0, 0, 0, 255)
         )
         c = Canvas("/tmp/skugga_test.pdf", pagesize=(595.27, 841.89))
         LabelModule.draw_single_label(
