@@ -8,11 +8,14 @@ till Loggar/diagnostik/ — användaren skickar EN fil vid support.
 """
 from __future__ import annotations
 
+import os
 import platform
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+
+from Script import sjalvlakning as SjalvlakningModule
 
 __all__ = ["build_diagnostic_report", "write_report"]
 
@@ -35,11 +38,13 @@ def build_diagnostic_report(
     inkscape_path: str,
     export_folder: str,
     logotyp_files: List[str],
+    health_summary: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Bygger rapporttexten (ren funktion — testbar utan Qt).
 
     `settings` ska redan vara rensad på känsliga nycklar (last_logo_path,
-    window_geometry) av anroparen; endast filNAMN skickas in.
+    window_geometry) av anroparen; dessutom saneras hela rapporten mot
+    hemkatalogssökvägar (C:\\Users\\…, /home/…).
     """
     linjer: List[str] = []
     linjer.append("=== PÄRMETIKETT-DIAGNOSTIK ===")
@@ -60,6 +65,26 @@ def build_diagnostic_report(
         + _safe_version("reportlab")
     )
 
+    try:
+        health = health_summary or SjalvlakningModule.build_health_summary(
+            log=logg
+        )
+    except Exception:
+        health = {}
+    linjer.append("")
+    linjer.append("=== SYSTEMHÄLSA & SJÄLVLÄKNING ===")
+    if health:
+        m_status = (
+            f"OK ({health.get('manifest_antal', 0)} filer verifierade)"
+            if health.get("manifest_ok")
+            else f"AVVIKELSE ({len(health.get('manifest_avvikelser', []))} st)"
+        )
+        s_status = "OK" if health.get("syntax_ok") else "FEL"
+        linjer.append(f"Filintegritet (manifest): {m_status}")
+        linjer.append(f"Python-modulsyntax: {s_status}")
+        for avv in list(health.get("manifest_avvikelser", []))[:10]:
+            linjer.append(f"  ! {avv}")
+
     linjer.append("")
     linjer.append("=== INSTÄLLNINGAR (känsliga vägar borttagna) ===")
     for nyckel in sorted(settings):
@@ -68,10 +93,10 @@ def build_diagnostic_report(
     linjer.append("")
     linjer.append("=== LOGOTYP ===")
     linjer.append(f"Vald: {logo_name or 'ingen'}")
-    linjer.append(
-        "Inkscape: "
-        + (inkscape_path if inkscape_path else "ej kopplad (valfri)")
+    ink_display = (
+        Path(inkscape_path).name if inkscape_path else "ej kopplad (valfri)"
     )
+    linjer.append("Inkscape: " + ink_display)
     linjer.append(f"Export-mapp: {export_folder}")
     linjer.append(f"Logotyp-mappen: {len(logotyp_files)} fil(er)")
     for rad in logotyp_files:
@@ -113,14 +138,20 @@ def build_diagnostic_report(
     if dagar:
         linjer.append(f"{dagar[0]} … {dagar[-1]}")
 
-    return "\n".join(linjer) + "\n"
+    raw_report = "\n".join(linjer) + "\n"
+    return SjalvlakningModule.redact_sensitive_text(raw_report)
 
 
 def write_report(text: str, loggar_root: Path) -> Path:
-    """Skriver rapporten till Loggar/diagnostik/ och returnerar vägen."""
+    """Skriver rapporten atomiskt till Loggar/diagnostik/ och returnerar vägen."""
     mapp = Path(loggar_root) / "diagnostik"
     mapp.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     path = mapp / f"diagnostik_{stamp}.txt"
-    path.write_text(text, encoding="utf-8")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
     return path

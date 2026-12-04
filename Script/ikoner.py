@@ -223,7 +223,12 @@ ICON_SVGS: Dict[str, str] = {
     ),
     "power_quit": _svg(
         f'  <path d="M12 3.8V11.5" stroke="{ACCENT}" stroke-width="2.4" stroke-linecap="round"/>\n'
-        f'  <path d="M7.2 6.6A7.8 7.8 0 1 0 16.8 6.6" stroke="{PRIMARY}" stroke-width="2.2" stroke-linecap="round"/>'
+        f'  <path d="M7.2 6.6A7.8 7.8 0 1 0 16.8 6.6" stroke="{PRIMARY}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'
+    ),
+    "shield_heal": _svg(
+        f'  <path d="M12 2.8L19.5 5.8V11.8C19.5 16.4 16.3 19.9 12 21.4C7.7 19.9 4.5 16.4 4.5 11.8V5.8L12 2.8Z" '
+        f'fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2" stroke-linejoin="round"/>\n'
+        f'  <path d="M12 8.5V15.5M8.5 12H15.5" stroke="{ACCENT}" stroke-width="2.6" stroke-linecap="round"/>'
     ),
 }
 
@@ -252,6 +257,7 @@ TEXT_TO_ICON: Dict[str, str] = {
     "🧾 Skapa BÅDA (1 & 2 per månad)": "voucher",
     # Inställningar / Hjälp / Loggar
     "⬇️ Sök uppdatering": "update_download",
+    "🩺 Självläkning & kontrollera filer": "shield_heal",
     "📋 Skapa diagnostikrapport": "diagnostics",
     "💾 Exportera": "save_export",
     "🔄 Uppdatera": "refresh",
@@ -275,7 +281,7 @@ TEXT_TO_ICON: Dict[str, str] = {
 }
 
 _LEADING_EMOJI_RE = re.compile(
-    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨↻]\uFE0F?\s*)+"
+    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨🩺↻]\uFE0F?\s*)+"
 )
 
 _ICON_PNG_CACHE: Dict[Tuple[str, int, str], bytes] = {}

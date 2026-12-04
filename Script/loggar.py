@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -28,6 +30,7 @@ ARKIV_DIR_NAME = "arkiv"
 RENSA_EFTER_DAGAR = 7          # arkiverade loggar raderas efter 7 dagar
 DAG_DIR_NAME = "dagar"         # avancerat: en fil per dag (YYYY-MM-DD.jsonl)
 DAG_RETENTION_DAGAR = 90       # dagliga loggfiler sparas i 90 dagar
+MAX_APP_LOG_ENTRIES = 1000     # tak för live-apploggen (§11 minne/hastighet)
 
 
 def _now_stamp() -> str:
@@ -48,19 +51,20 @@ class LogManager:
         self.fel_path = self.base / FEL_LOG_NAME
         self.arkiv_dir = self.base / ARKIV_DIR_NAME
         self.dag_dir = self.base / DAG_DIR_NAME
+        self._lock = threading.RLock()
         self.base.mkdir(parents=True, exist_ok=True)
         self.arkiv_dir.mkdir(parents=True, exist_ok=True)
         self.dag_dir.mkdir(parents=True, exist_ok=True)
 
-    # ── Lågnivå: läs/skriv JSONL ─────────────────────────
+    # ── Lågnivå: läs/skriv JSONL (atomiskt + trådsäkert) ─
     @staticmethod
     def _read(path: Path) -> List[Dict[str, Any]]:
         entries: List[Dict[str, Any]] = []
         try:
             if path.is_file():
-                with path.open("r", encoding="utf-8") as handle:
+                with path.open("r", encoding="utf-8", errors="replace") as handle:
                     for line in handle:
-                        line = line.strip()
+                        line = line.replace("\x00", "").strip()
                         if not line:
                             continue
                         try:
@@ -75,11 +79,25 @@ class LogManager:
 
     @staticmethod
     def _write(path: Path, entries: List[Dict[str, Any]]) -> None:
+        """Skriver JSONL atomiskt via .tmp → os.replace så att strömavbrott
+        eller låsning aldrig lämnar en trunkerad/tom loggfil."""
+        tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
         try:
-            with path.open("w", encoding="utf-8") as handle:
-                for entry in entries:
-                    handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = "".join(
+                json.dumps(entry, ensure_ascii=False) + "\n"
+                for entry in entries
+            )
+            tmp.write_text(payload, encoding="utf-8")
+            try:
+                os.replace(tmp, path)
+            except PermissionError:
+                # Windows antivirus/indexerare kan tillfälligt låsa målet
+                with path.open("w", encoding="utf-8") as handle:
+                    handle.write(payload)
+                tmp.unlink(missing_ok=True)
         except OSError as exc:
+            tmp.unlink(missing_ok=True)
             print(f"[Loggar] Kunde inte skriva {path.name}: {exc}")
 
     @staticmethod
@@ -101,14 +119,18 @@ class LogManager:
             "ts": _now_stamp(), "nivå": nivå,
             "meddelande": str(meddelande), "kategori": kategori,
         }
-        entries = self._read(self.app_path)
-        entries.append(entry)
-        self._write(self.app_path, entries)
-        self._append(self.day_file_path(), entry)
+        with self._lock:
+            entries = self._read(self.app_path)
+            entries.append(entry)
+            if len(entries) > MAX_APP_LOG_ENTRIES:
+                entries = entries[-MAX_APP_LOG_ENTRIES:]
+            self._write(self.app_path, entries)
+            self._append(self.day_file_path(), entry)
 
     def recent_app(self, limit: int = 100) -> List[Dict[str, Any]]:
         """De senaste apploggraderna (äldst först)."""
-        return self._read(self.app_path)[-max(1, limit):]
+        with self._lock:
+            return self._read(self.app_path)[-max(1, limit):]
 
     # ── Avancerad daglig logg (v1.11.0) ──────────────────
     def day_file_path(self, day: Optional[str] = None) -> Path:
@@ -131,60 +153,67 @@ class LogManager:
         felloggen innehåller alltid exakt en rad per aktiv felkod.
         Även dagloggen får en post (kategori = felkoden).
         """
-        self._append(self.day_file_path(), {
-            "ts": _now_stamp(), "nivå": nivå,
-            "meddelande": f"[{kod}] {meddelande}", "kategori": kod,
-        })
-        entries = self._read(self.fel_path)
-        for entry in entries:
-            if entry.get("kod") == kod:
-                entry.update({
+        with self._lock:
+            self._append(self.day_file_path(), {
+                "ts": _now_stamp(), "nivå": nivå,
+                "meddelande": f"[{kod}] {meddelande}", "kategori": kod,
+            })
+            entries = self._read(self.fel_path)
+            for entry in entries:
+                if entry.get("kod") == kod:
+                    entry.update({
+                        "ts": _now_stamp(),
+                        "meddelande": str(meddelande),
+                        "nivå": nivå,
+                        "antal": int(entry.get("antal", 1)) + 1,
+                    })
+                    break
+            else:
+                entries.append({
+                    "kod": kod,
                     "ts": _now_stamp(),
                     "meddelande": str(meddelande),
                     "nivå": nivå,
-                    "antal": int(entry.get("antal", 1)) + 1,
+                    "antal": 1,
                 })
-                break
-        else:
-            entries.append({
-                "kod": kod,
-                "ts": _now_stamp(),
-                "meddelande": str(meddelande),
-                "nivå": nivå,
-                "antal": 1,
-            })
-        self._write(self.fel_path, entries)
+            self._write(self.fel_path, entries)
 
     def resolve_error(self, kod: str) -> bool:
         """Tar bort ett aktivt fel när det åtgärdats. True om det fanns."""
-        entries = self._read(self.fel_path)
-        remaining = [entry for entry in entries if entry.get("kod") != kod]
-        if len(remaining) == len(entries):
-            return False
-        self._write(self.fel_path, remaining)
-        return True
+        with self._lock:
+            entries = self._read(self.fel_path)
+            remaining = [entry for entry in entries if entry.get("kod") != kod]
+            if len(remaining) == len(entries):
+                return False
+            self._write(self.fel_path, remaining)
+            return True
 
     def clear_errors(self, koder: Optional[List[str]] = None) -> int:
         """Rensar fel manuellt — None/[] = alla, annars bara angivna koder.
 
         Returnerar antalet borttagna fel.
         """
-        entries = self._read(self.fel_path)
-        if not koder:
-            removed, remaining = len(entries), []
-        else:
-            wanted = set(koder)
-            removed = sum(1 for entry in entries if entry.get("kod") in wanted)
-            remaining = [
-                entry for entry in entries if entry.get("kod") not in wanted
-            ]
-        if removed:
-            self._write(self.fel_path, remaining)
-        return removed
+        with self._lock:
+            entries = self._read(self.fel_path)
+            if not koder:
+                removed, remaining = len(entries), []
+            else:
+                wanted = set(koder)
+                removed = sum(
+                    1 for entry in entries if entry.get("kod") in wanted
+                )
+                remaining = [
+                    entry for entry in entries
+                    if entry.get("kod") not in wanted
+                ]
+            if removed:
+                self._write(self.fel_path, remaining)
+            return removed
 
     def active_errors(self) -> List[Dict[str, Any]]:
         """Alla aktiva fel (felloggens innehåll)."""
-        return self._read(self.fel_path)
+        with self._lock:
+            return self._read(self.fel_path)
 
     # ── Arkiv & rensning ─────────────────────────────────
     def archive_yesterday(self) -> Dict[str, int]:
@@ -194,33 +223,39 @@ class LogManager:
         * Fellog: gårdagens fel SNAPSHOT:as till arkiv/fel_log_<igår>.jsonl
           (aktiva fel stannar kvar i felloggen tills de åtgärdats).
         """
-        today = datetime.now().strftime("%Y-%m-%d")
-        yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-        moved = {"app": 0, "fel": 0}
-
-        # Applog: flytta allt som INTE är från idag.
-        app_entries = self._read(self.app_path)
-        keep = [entry for entry in app_entries
-                if _date_of(entry.get("ts", today)) >= today]
-        old = [entry for entry in app_entries
-               if _date_of(entry.get("ts", today)) < today]
-        if old:
-            self._merge_archive(self.arkiv_dir / f"app_log_{yesterday}.jsonl", old)
-            self._write(self.app_path, keep)
-            moved["app"] = len(old)
-
-        # Fellog: snapshot av gårdagens fel (aktiva stannar).
-        fel_entries = self._read(self.fel_path)
-        yesterday_errors = [
-            entry for entry in fel_entries
-            if _date_of(entry.get("ts", today)) == yesterday
-        ]
-        if yesterday_errors:
-            self._merge_archive(
-                self.arkiv_dir / f"fel_log_{yesterday}.jsonl", yesterday_errors
+        with self._lock:
+            today = datetime.now().strftime("%Y-%m-%d")
+            yesterday = (datetime.now() - timedelta(days=1)).strftime(
+                "%Y-%m-%d"
             )
-            moved["fel"] = len(yesterday_errors)
-        return moved
+            moved = {"app": 0, "fel": 0}
+
+            # Applog: flytta allt som INTE är från idag.
+            app_entries = self._read(self.app_path)
+            keep = [entry for entry in app_entries
+                    if _date_of(entry.get("ts", today)) >= today]
+            old = [entry for entry in app_entries
+                   if _date_of(entry.get("ts", today)) < today]
+            if old:
+                self._merge_archive(
+                    self.arkiv_dir / f"app_log_{yesterday}.jsonl", old
+                )
+                self._write(self.app_path, keep)
+                moved["app"] = len(old)
+
+            # Fellog: snapshot av gårdagens fel (aktiva stannar).
+            fel_entries = self._read(self.fel_path)
+            yesterday_errors = [
+                entry for entry in fel_entries
+                if _date_of(entry.get("ts", today)) == yesterday
+            ]
+            if yesterday_errors:
+                self._merge_archive(
+                    self.arkiv_dir / f"fel_log_{yesterday}.jsonl",
+                    yesterday_errors,
+                )
+                moved["fel"] = len(yesterday_errors)
+            return moved
 
     def _merge_archive(self, path: Path, new_entries: List[Dict[str, Any]]) -> None:
         """Lägger till poster i arkivfilen utan dubletter (ts+meddelande)."""
@@ -364,18 +399,89 @@ class LogManager:
                     print(f"[Loggar] Kunde inte radera {path.name}: {exc}")
         return deleted
 
+    def heal_logs(self) -> Dict[str, int]:
+        """Självläker skadade JSONL-loggfiler och överblivna .tmp-filer.
+
+        * Rensar trasiga/trunkerade rader och NUL-tecken ur app_log,
+          fel_log och dagloggar utan att röra giltiga poster.
+        * Trimmar app_log om den vuxit över MAX_APP_LOG_ENTRIES.
+        * Rensar överblivna *.tmp i Loggar/.
+        """
+        reparerade = 0
+        rensade_rader = 0
+        tmp_rensade = 0
+        with self._lock:
+            self.base.mkdir(parents=True, exist_ok=True)
+            self.arkiv_dir.mkdir(parents=True, exist_ok=True)
+            self.dag_dir.mkdir(parents=True, exist_ok=True)
+
+            targets = [self.app_path, self.fel_path]
+            targets.extend(sorted(self.dag_dir.glob("*.jsonl")))
+            for path in targets:
+                if not path.is_file():
+                    continue
+                try:
+                    raw_lines = path.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).splitlines()
+                except OSError:
+                    continue
+                valid: List[Dict[str, Any]] = []
+                bad_in_file = 0
+                for raw in raw_lines:
+                    cleaned = raw.replace("\x00", "").strip()
+                    if not cleaned:
+                        continue
+                    try:
+                        parsed = json.loads(cleaned)
+                    except ValueError:
+                        bad_in_file += 1
+                        continue
+                    if isinstance(parsed, dict):
+                        if "\x00" in raw:
+                            bad_in_file += 1
+                        valid.append(parsed)
+                    else:
+                        bad_in_file += 1
+                trimmed = False
+                if path == self.app_path and len(valid) > MAX_APP_LOG_ENTRIES:
+                    valid = valid[-MAX_APP_LOG_ENTRIES:]
+                    trimmed = True
+                if bad_in_file > 0 or trimmed:
+                    self._write(path, valid)
+                    reparerade += 1
+                    rensade_rader += bad_in_file
+
+            for tmp_file in self.base.rglob("*.tmp"):
+                if tmp_file.is_file():
+                    try:
+                        tmp_file.unlink()
+                        tmp_rensade += 1
+                    except OSError:
+                        pass
+
+        return {
+            "reparerade_filer": reparerade,
+            "rensade_rader": rensade_rader,
+            "tmp_rensade": tmp_rensade,
+        }
+
     def daily_housekeeping(
         self, day_retention: int = DAG_RETENTION_DAGAR,
     ) -> Dict[str, Any]:
-        """Körs vid appstart: arkivera gårdagens loggar + rensa arkiv +
-        dagliga loggfiler enligt retention."""
-        moved = self.archive_yesterday()
-        deleted = self.cleanup_archive()
-        deleted_days = self.cleanup_days(day_retention)
-        return {
-            "arkiverade": moved, "raderade": deleted,
-            "raderade_dagar": deleted_days,
-        }
+        """Körs vid appstart: självläk trasiga rader + arkivera gårdagens
+        loggar + rensa arkiv + dagliga loggfiler enligt retention."""
+        with self._lock:
+            healed = self.heal_logs()
+            moved = self.archive_yesterday()
+            deleted = self.cleanup_archive()
+            deleted_days = self.cleanup_days(day_retention)
+            return {
+                "lakta": healed,
+                "arkiverade": moved,
+                "raderade": deleted,
+                "raderade_dagar": deleted_days,
+            }
 
 
 # Delad standardinstans för hela appen.
@@ -390,6 +496,7 @@ __all__ = [
     "RENSA_EFTER_DAGAR",
     "DAG_DIR_NAME",
     "DAG_RETENTION_DAGAR",
+    "MAX_APP_LOG_ENTRIES",
     "LogManager",
     "logg",
 ]

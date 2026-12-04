@@ -5,10 +5,42 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Rickard Längkvist {get_copyright_year()} - All rights reserved
-  Specifikation v7.31 — Sammanslagen & uppdaterad
+  Specifikation v7.32 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-02
   Status: AKTIV UTVECKLING
 <!--
+  v7.32 — ÄNDRINGAR (2026-12-02, v1.18.0 — release-städning + självläkning + säkerhet & stabilitet)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARÖNSKEMÅL: "rensa uypp i reölese sidan, och gör om relesen med
+    alla filer, lägg in självläkande funktion + stabalisera upp allt +
+    gör det säkrare + allt bättre".
+  · GITHUB RELEASES: samtliga 45 gamla releaser & taggar (v1.0.0–v1.17.0)
+    raderade från GitHub Releases; EN ny ren Latest-release v1.18.0 med
+    samtliga 55 spårade projektfiler sha256-verifierade i RELEASE_MANIFEST.json.
+  · NY Script/sjalvlakning.py (§4 bakåtkompatibla tillägg):
+    heal_startup(), heal_runtime_dirs(), heal_orphaned_backup(),
+    heal_settings_and_paths() (intervallklampning + automatisk omlänkning
+    av flyttad logotyp i Logotyp/ + rensning av död Inkscape-pekare),
+    heal_brand_and_icons() (återskapar trasiga binärer utan att röra
+    giltiga egna SVG:er, §5b), heal_autostart_if_moved(),
+    check_python_modules_syntax(), build_health_summary(),
+    atomic_pdf_write() + LockedPdfError, sanitize_filename(),
+    escape_powershell_single_quoted(), redact_sensitive_text(),
+    install_crash_shield().
+  · Script/updater.py (§4 bakåtkomp.): verify_local_manifest(),
+    run_update(..., force_repair=False) + "--heal"/"--repair" i CLI &
+    Uppdaterare.vbs — självläker saknade/skadade projektfiler mot GitHub
+    Latest även vid samma versionsnummer; strikt HTTPS/host-allowlist,
+    taggvalidering, nätverks-retry, path-traversal-/symlänk-/bombvakt i
+    extract_archive() samt atomisk filkopiering + full I/O-rollback.
+  · Script/loggar.py + Script/diagnostik.py + Script/arkivindex.py +
+    Script/ikoner.py + folder.py: trådsäker RLock + atomisk _write +
+    MAX_APP_LOG_ENTRIES=1000 + heal_logs(); hemkatalogsmaskering +
+    systemhälsosektion i diagnostikrapport; atomisk PDF-skrivning i alla
+    PDF-flöden; knapp/meny "🩺 Självläkning & kontrollera filer" med ny
+    duotone-ikon shield_heal (27 ikoner totalt) + systemhälsa i statusrad.
+  · Tester: 16 nya (tests/test_sjalvlakning.py) — 326 totalt.
+-->
   v7.31 — ÄNDRINGAR (2026-12-02, v1.17.0 — skarp logotyp v2 + tryckvektor + nya ikoner)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "Bättre logotyp (skarpare) som används överallt,

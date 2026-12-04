@@ -1,5 +1,6 @@
 *.log
 *.py[cod]
+*.tmp
 .DS_Store
 .venv/
 Loggar/
@@ -12,4 +13,5 @@ export/
 settings.json
 settings.json.bak
 settings.json.tmp
+settings.json*
 venv/

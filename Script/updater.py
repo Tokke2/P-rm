@@ -21,11 +21,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
 import shutil
 import sys
 import tarfile
 import tempfile
 import threading
+import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,6 +39,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 REPO = "Tokke2/P-rm"
 API_BASE = "https://api.github.com"
 CODELOAD_BASE = "https://codeload.github.com"
+ALLOWED_HOSTS = frozenset({"api.github.com", "codeload.github.com"})
 USER_AGENT = "Parmetikett-Updater (REQ-K4; filjämförelse mot Latest-release)"
 
 APP_ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +56,12 @@ SKIP_FILES = {"settings.json", "settings.json.bak", "settings.json.tmp"}
 
 INFO_TIMEOUT = 15
 DOWNLOAD_TIMEOUT = 120
+HTTP_MAX_RETRIES = 3
+MAX_ARCHIVE_BYTES = 50 * 1024 * 1024       # 50 MB skydd mot arkivbomb
+MAX_EXTRACTED_BYTES = 100 * 1024 * 1024    # 100 MB max uppackad storlek
+MAX_ARCHIVE_FILES = 5000
+
+_TAG_RE = re.compile(r"^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z._-]+)?$")
 
 # Auto-uppdatering 00:00 varje dag: missad midnatt catchas upp om appen
 # startar inom denna fönstertid efter midnatt.
@@ -94,21 +106,88 @@ def is_newer_release(release_tag: str, installed: str) -> bool:
 
 
 # ──────────────────────────────────────────────────────────
+# SÄKERHETSVAKTER (HTTPS, host-allowlist, tagg & path traversal)
+# ──────────────────────────────────────────────────────────
+
+def _validate_https_url(url: str) -> str:
+    """Tillåter ENDAST HTTPS mot betrodda GitHub-värdar."""
+    parsed = urllib.parse.urlparse(str(url or ""))
+    if parsed.scheme != "https":
+        raise UpdaterError(
+            f"Osäker URL nekad (kräver https): {parsed.scheme!r}"
+        )
+    if (parsed.hostname or "").lower() not in ALLOWED_HOSTS:
+        raise UpdaterError(
+            f"Otillåten värd nekad: {parsed.hostname!r}"
+        )
+    return url
+
+
+def _validate_release_tag(tag: str) -> str:
+    """Säkrar att en releasetagg ej innehåller path traversal eller konstiga tecken."""
+    cleaned = str(tag or "").strip()
+    if not cleaned or not _TAG_RE.fullmatch(cleaned):
+        raise UpdaterError(f"Ogiltigt releasetagg-format: {tag!r}")
+    return cleaned
+
+
+def _is_safe_relpath(rel: str, root: Path) -> bool:
+    """True om *rel* är en ren relativ sökväg som stannar inuti *root*."""
+    if not rel or "\x00" in rel:
+        return False
+    norm = rel.replace("\\", "/")
+    if norm.startswith("/") or re.match(r"^[A-Za-z]:", norm):
+        return False
+    parts = [p for p in norm.split("/") if p]
+    if not parts or any(part in (".", "..") for part in parts):
+        return False
+    try:
+        base_resolved = Path(root).resolve()
+        target_resolved = (base_resolved / Path(*parts)).resolve()
+        target_resolved.relative_to(base_resolved)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+# ──────────────────────────────────────────────────────────
 # NÄTVERK (injectable för tester — testerna använder aldrig nätet)
 # ──────────────────────────────────────────────────────────
 
+def _is_transient_net_error(exc: BaseException) -> bool:
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in (408, 429, 500, 502, 503, 504)
+    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError))
+
+
 def _http_get_bytes(url: str, timeout: int) -> bytes:
-    request = urllib.request.Request(url, headers={
-        "User-Agent": USER_AGENT,
-        "Accept": "application/vnd.github+json",
-    })
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+    _validate_https_url(url)
+    last_exc: Optional[BaseException] = None
+    for attempt in range(HTTP_MAX_RETRIES):
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "application/vnd.github+json",
+            })
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                data = response.read(MAX_ARCHIVE_BYTES + 1)
+                if len(data) > MAX_ARCHIVE_BYTES:
+                    raise UpdaterError("Svaret överskrider tillåten maxstorlek.")
+                return data
+        except Exception as exc:
+            last_exc = exc
+            if attempt + 1 < HTTP_MAX_RETRIES and _is_transient_net_error(exc):
+                time.sleep(0.4 * (attempt + 1))
+                continue
+            raise
+    raise UpdaterError(f"Nätverksanrop misslyckades: {last_exc}")
 
 
 def get_latest_release_info(repo: str = REPO) -> Dict[str, str]:
     """Hämtar senaste Latest-release: {tag, name, target_commitish}."""
-    raw = _http_get_bytes(f"{API_BASE}/repos/{repo}/releases/latest", INFO_TIMEOUT)
+    raw = _http_get_bytes(
+        f"{API_BASE}/repos/{repo}/releases/latest", INFO_TIMEOUT
+    )
     data = json.loads(raw.decode("utf-8"))
     return {
         "tag": str(data.get("tag_name", "")),
@@ -120,22 +199,50 @@ def get_latest_release_info(repo: str = REPO) -> Dict[str, str]:
 def download_release_archive(
     tag: str, dest_dir: Path, repo: str = REPO
 ) -> Path:
-    """Laddar ner release-källarkivet (tar.gz) via codeload.github.com."""
+    """Laddar ner release-källarkivet (tar.gz) säkert & atomiskt."""
+    safe_tag = _validate_release_tag(tag)
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    url = f"{CODELOAD_BASE}/{repo}/tar.gz/refs/tags/{tag}"
-    dest = dest_dir / f"release_{tag.lstrip('v')}.tar.gz"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
-        with dest.open("wb") as handle:
-            while True:
-                chunk = response.read(64 * 1024)
-                if not chunk:
-                    break
-                handle.write(chunk)
-    if not dest.is_file() or dest.stat().st_size == 0:
-        raise UpdaterError(f"Nedladdat arkiv är tomt: {dest}")
-    return dest
+    url = _validate_https_url(
+        f"{CODELOAD_BASE}/{repo}/tar.gz/refs/tags/{safe_tag}"
+    )
+    dest = dest_dir / f"release_{safe_tag.lstrip('v')}.tar.gz"
+    part = dest.with_name(f"{dest.name}.part")
+
+    last_exc: Optional[BaseException] = None
+    for attempt in range(HTTP_MAX_RETRIES):
+        try:
+            part.unlink(missing_ok=True)
+            request = urllib.request.Request(
+                url, headers={"User-Agent": USER_AGENT}
+            )
+            total = 0
+            with urllib.request.urlopen(
+                request, timeout=DOWNLOAD_TIMEOUT
+            ) as response:
+                with part.open("wb") as handle:
+                    while True:
+                        chunk = response.read(64 * 1024)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > MAX_ARCHIVE_BYTES:
+                            raise UpdaterError(
+                                "Arkivet överskrider 50 MB säkerhetsgräns."
+                            )
+                        handle.write(chunk)
+            if total == 0 or not part.is_file():
+                raise UpdaterError(f"Nedladdat arkiv är tomt: {dest}")
+            os.replace(part, dest)
+            return dest
+        except Exception as exc:
+            part.unlink(missing_ok=True)
+            last_exc = exc
+            if attempt + 1 < HTTP_MAX_RETRIES and _is_transient_net_error(exc):
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise
+    raise UpdaterError(f"Nedladdning misslyckades: {last_exc}")
 
 
 # ──────────────────────────────────────────────────────────
@@ -143,14 +250,41 @@ def download_release_archive(
 # ──────────────────────────────────────────────────────────
 
 def extract_archive(tar_gz: Path, dest_dir: Path) -> Path:
-    """Extraherar tar.gz säkert och returnerar arkivets innerrot-mapp."""
+    """Extraherar tar.gz med strikt skydd mot path traversal, symlänkar
+    och dekompressionsbomber, och returnerar arkivets innerrot-mapp."""
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     with tarfile.open(tar_gz, "r:gz") as tar:
+        members = tar.getmembers()
+        if len(members) > MAX_ARCHIVE_FILES:
+            raise UpdaterError(
+                f"Arkivet innehåller för många poster ({len(members)})."
+            )
+        total_bytes = 0
+        for member in members:
+            if member.issym() or member.islnk():
+                raise UpdaterError(
+                    f"Arkivet innehåller otillåten länk: {member.name!r}"
+                )
+            if member.isdev() or member.isfifo():
+                raise UpdaterError(
+                    f"Arkivet innehåller otillåten specialfil: {member.name!r}"
+                )
+            if not _is_safe_relpath(member.name, dest_dir):
+                raise UpdaterError(
+                    f"Osäker sökväg i arkiv nekad: {member.name!r}"
+                )
+            if member.size < 0:
+                raise UpdaterError(f"Ogiltig filstorlek i arkiv: {member.name!r}")
+            total_bytes += member.size
+            if total_bytes > MAX_EXTRACTED_BYTES:
+                raise UpdaterError(
+                    "Arkivets uppackade storlek överskrider 100 MB-gränsen."
+                )
         try:
-            tar.extractall(dest_dir, filter="data")
-        except TypeError:  # äldre Python utan filter-parameter
-            tar.extractall(dest_dir)
+            tar.extractall(dest_dir, members=members, filter="data")
+        except TypeError:  # äldre Python utan filter-parameter (redan validerat)
+            tar.extractall(dest_dir, members=members)
     subdirs = [item for item in dest_dir.iterdir() if item.is_dir()]
     if len(subdirs) == 1:
         return subdirs[0]
@@ -161,12 +295,12 @@ MANIFEST_NAME = "RELEASE_MANIFEST.json"
 
 
 def verify_manifest(release_root: Path) -> Tuple[bool, str]:
-    """Verifierar extraherat arkiv mot dess manifest (v1.16.4).
+    """Verifierar extraherat arkiv mot dess manifest (v1.16.4 / v1.18.0).
 
     RELEASE_MANIFEST.json i arkivroten (committad i repot → följer med
     i release-arkivet) listar sha256 för varje fil. Alla poster måste
-    matcha de extraherade filerna — annars är arkivet skadat under
-    nedladdning och uppdateringen AVBRYTER utan att röra något.
+    ha säkra sökvägar och matcha de extraherade filerna — annars är
+    arkivet skadat och uppdateringen AVBRYTER utan att röra något.
     Saknas manifest (äldre release) → godtas (bakåtkompabilitet).
     """
     manifest_path = Path(release_root) / MANIFEST_NAME
@@ -176,15 +310,60 @@ def verify_manifest(release_root: Path) -> Tuple[bool, str]:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         sha = data.get("sha256", {})
         version = data.get("version", "?")
+        if not isinstance(sha, dict):
+            return False, "manifest ogiltigt: sha256 är ej ett objekt"
     except Exception as exc:
         return False, f"manifest oläsligt: {exc}"
     for rel, expected in sorted(sha.items()):
+        if not _is_safe_relpath(rel, Path(release_root)):
+            return False, f"osäker sökväg i manifest: {rel}"
         fil = Path(release_root) / rel
         if not fil.is_file():
             return False, f"fil saknas i arkivet: {rel}"
         if _hash_file(fil) != expected:
             return False, f"fil skadad i arkivet: {rel}"
     return True, f"{len(sha)} filer OK (v{version})"
+
+
+def verify_local_manifest(
+    current_root: Path = APP_ROOT,
+) -> Tuple[bool, List[str]]:
+    """Kontrollerar lokal installation mot RELEASE_MANIFEST.json (v1.18.0).
+
+    Returnerar ``(ok, avvikelser)`` där *avvikelser* listar varje fil i
+    manifestet som saknas eller vars sha256 avviker på disk. Om inget
+    manifest finns på disk returneras ``(True, [])`` (bakåtkompatibilitet
+    och syntetiska testkataloger).
+    """
+    root = Path(current_root)
+    manifest_path = root / MANIFEST_NAME
+    if not manifest_path.is_file():
+        return True, []
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        sha = data.get("sha256", {})
+        if not isinstance(sha, dict) or not sha:
+            return False, ["manifest korrupt eller tomt: RELEASE_MANIFEST.json"]
+    except Exception as exc:
+        return False, [f"manifest oläsligt: {exc}"]
+
+    issues: List[str] = []
+    for rel, expected in sorted(sha.items()):
+        if not _is_safe_relpath(rel, root):
+            issues.append(f"osäker sökväg: {rel}")
+            continue
+        fil = root / rel
+        if not fil.is_file():
+            issues.append(f"saknas: {rel}")
+            continue
+        try:
+            actual = _hash_file(fil)
+        except OSError as exc:
+            issues.append(f"oläsbar: {rel} ({exc})")
+            continue
+        if actual != expected:
+            issues.append(f"skadad/ändrad: {rel}")
+    return len(issues) == 0, issues
 
 
 def _hash_file(path: Path) -> str:
@@ -332,6 +511,46 @@ def _cleanup_inactive_files(root: Path) -> List[str]:
 cleanup_inactive_files = _cleanup_inactive_files
 
 
+def _atomic_copy2(source: Path, dest: Path) -> None:
+    """Kopierar *source* till *dest* atomiskt via .tmp + os.replace."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
+    try:
+        shutil.copy2(source, tmp)
+        try:
+            os.replace(tmp, dest)
+        except PermissionError:
+            shutil.copy2(source, dest)
+            tmp.unlink(missing_ok=True)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _rollback_from_backup(
+    current_root: Path, diff: Dict[str, List[str]]
+) -> None:
+    """Återställer ändrade/raderade filer från BACKUP_DIR och tar bort nya."""
+    for rel in list(diff["to_update"]) + list(diff["to_remove"]):
+        backup_file = BACKUP_DIR / rel
+        target = current_root / rel
+        try:
+            if backup_file.is_file():
+                _atomic_copy2(backup_file, target)
+            elif rel in diff["to_remove"] and target.is_file():
+                target.unlink()
+        except OSError:
+            pass
+    for rel in diff["to_add"]:
+        target = current_root / rel
+        try:
+            if target.is_file():
+                target.unlink()
+        except OSError:
+            pass
+    _remove_backup_dir()
+
+
 def apply_update(
     current_root: Path,
     release_root: Path,
@@ -340,47 +559,53 @@ def apply_update(
     """Applicera skillnaden med backup → verifiera → ta bort backup vid OK.
 
     Följer REQ-K4: backup tas bort FÖRST när uppdateringen verifierats
-    som lyckad. Vid verifieringsfel rullas allt tillbaka.
+    som lyckad. Vid kopierings- eller verifieringsfel rullas allt tillbaka.
     """
     current_root = Path(current_root)
     release_root = Path(release_root)
 
+    for rel in (
+        list(diff["to_update"])
+        + list(diff["to_add"])
+        + list(diff["to_remove"])
+    ):
+        if not _is_safe_relpath(rel, current_root):
+            return {
+                "ok": False, "verified": False,
+                "fel": f"Osäker sökväg i diff nekad: {rel!r}",
+                "backed_up": 0, "copied": 0, "removed": 0,
+            }
+
     changed = list(diff["to_update"]) + list(diff["to_remove"])
     backed_up = _backup_files(current_root, changed)
 
-    # 1) Applicera: ändra/lägg till.
     copied = 0
-    for rel in list(diff["to_update"]) + list(diff["to_add"]):
-        source = release_root / rel
-        dest = current_root / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, dest)
-        copied += 1
-    # 2) Applicera: radera utgångna filer.
     removed = 0
-    for rel in diff["to_remove"]:
-        target = current_root / rel
-        if target.is_file():
-            target.unlink()
-            removed += 1
+    try:
+        # 1) Applicera: ändra/lägg till (atomiskt per fil).
+        for rel in list(diff["to_update"]) + list(diff["to_add"]):
+            source = release_root / rel
+            dest = current_root / rel
+            _atomic_copy2(source, dest)
+            copied += 1
+        # 2) Applicera: radera utgångna filer.
+        for rel in diff["to_remove"]:
+            target = current_root / rel
+            if target.is_file():
+                target.unlink()
+                removed += 1
+    except OSError as exc:
+        _rollback_from_backup(current_root, diff)
+        return {
+            "ok": False, "verified": False,
+            "fel": f"Skrivfel under uppdatering ({exc}) — rollback genomförd.",
+            "backed_up": backed_up, "copied": copied, "removed": removed,
+        }
 
     # 3) Verifiera — filuppsättning + hash ska exakt matcha releasen.
     verified = build_file_hashes(current_root) == build_file_hashes(release_root)
     if not verified:
-        # ROLLBACK: återställ ändrade/raderade, ta bort tillagda.
-        for rel in list(diff["to_update"]) + list(diff["to_remove"]):
-            backup_file = BACKUP_DIR / rel
-            target = current_root / rel
-            if backup_file.is_file():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(backup_file, target)
-            elif rel in diff["to_remove"] and target.is_file():
-                target.unlink()
-        for rel in diff["to_add"]:
-            target = current_root / rel
-            if target.is_file():
-                target.unlink()
-        _remove_backup_dir()
+        _rollback_from_backup(current_root, diff)
         return {
             "ok": False, "verified": False,
             "fel": "Verifiering misslyckades — rollback genomförd.",
@@ -491,18 +716,23 @@ def run_update(
     fetch_info: Optional[Callable[[], Dict[str, str]]] = None,
     download_archive: Optional[Callable[[str, Path], Path]] = None,
     log: Any = None,
+    force_repair: bool = False,
 ) -> Dict[str, Any]:
-    """Full uppdatering: jämför → backup → applicera → verifiera → städa.
+    """Full uppdatering & självläkning: jämför → backup → applicera → verifiera.
 
-    `fetch_info`/`download_archive` kan injiceras i tester (offline).
-    `log` är en LogManager (standard: Script.loggar.logg).
+    * ``force_repair=True`` tvingar nedladdning och sha256-jämförelse mot
+      Latest-releasen även när versionsnumret redan är det senaste.
+    * Även utan ``force_repair`` triggas automatisk självläkning om
+      ``verify_local_manifest(current_root)`` upptäcker saknade eller
+      skadade programfiler på disk!
     """
-    with _UPDATE_LOCK:  # auto + manuell ska aldrig köras samtidigt
+    with _UPDATE_LOCK:  # auto + manuell + självläkning serialiseras säkert
         return _run_update_locked(
             current_root,
             fetch_info=fetch_info,
             download_archive=download_archive,
             log=log,
+            force_repair=force_repair,
         )
 
 
@@ -512,6 +742,7 @@ def _run_update_locked(
     fetch_info: Optional[Callable[[], Dict[str, str]]] = None,
     download_archive: Optional[Callable[[str, Path], Path]] = None,
     log: Any = None,
+    force_repair: bool = False,
 ) -> Dict[str, Any]:
     if log is None:
         try:
@@ -547,11 +778,30 @@ def _run_update_locked(
             "fel": f"Releasen pekar på {target!r} — main är förbjudet (§1).",
         }
 
+    try:
+        log.resolve_error("UPD_CHECK")
+    except Exception:
+        pass
+
     installed = read_installed_version(current_root / "VERSION.txt")
-    if not is_newer_release(tag, installed):
+    newer = is_newer_release(tag, installed)
+    local_ok, local_issues = verify_local_manifest(current_root)
+    needs_repair = bool(force_repair) or (not local_ok)
+
+    if not local_ok:
+        log.log_app(
+            f"Självläkning aktiverad: {len(local_issues)} lokal(a) "
+            f"filavvikelse(r) upptäcktes ({', '.join(local_issues[:3])}) — "
+            f"reparerar från {tag}",
+            "VARNING",
+            kategori="LÄKNING",
+        )
+
+    if not newer and not needs_repair:
         log.log_app(f"Redan senaste version ({installed} = {tag})")
         return {
             "ok": True, "steg": "check", "uppdaterad": False,
+            "reparerad": False,
             "tag": tag, "installed": installed,
             "meddelande": f"Redan senaste versionen ({installed}).",
         }
@@ -586,18 +836,69 @@ def _run_update_locked(
             f"{len(diff['unchanged'])} oförändrade"
         )
 
+        has_changes = bool(
+            diff["to_update"] or diff["to_add"] or diff["to_remove"]
+        )
+        if not newer and not has_changes:
+            cleaned = _cleanup_inactive_files(current_root)
+            for code in ("UPD_DOWNLOAD", "UPD_APPLY", "UPD_VERIFY",
+                         "UPD_MANIFEST", "SELF_HEAL"):
+                try:
+                    log.resolve_error(code)
+                except Exception:
+                    pass
+            log.log_app(
+                f"Självläkning verifierad mot {tag}: alla "
+                f"{len(diff['unchanged'])} programfiler är 100 % hela",
+                kategori="LÄKNING",
+            )
+            return {
+                "ok": True,
+                "steg": "klar",
+                "uppdaterad": False,
+                "reparerad": False,
+                "verifierad_mot_release": True,
+                "copied": 0,
+                "removed": 0,
+                "unchanged": len(diff["unchanged"]),
+                "städade": len(cleaned),
+                "tag": tag,
+                "installed": installed,
+                "meddelande": (
+                    f"Alla {len(diff['unchanged'])} programfiler verifierades "
+                    f"mot {tag} — installationen är 100 % hel."
+                ),
+            }
+
         result = apply_update(current_root, release_root, diff)
         if result.get("ok"):
-            log.resolve_error("UPD_DOWNLOAD")
-            log.resolve_error("UPD_APPLY")
-            log.resolve_error("UPD_VERIFY")
-            log.log_app(
-                f"Uppdatering till {tag} klar: {result.get('copied')} filer "
-                f"uppdaterade, {result.get('removed')} raderade, "
-                f"{result.get('städade', 0)} inaktiva städade, "
-                f"verifierad OK, backup borttagen"
-            )
-            result.update({"tag": tag, "steg": "klar", "uppdaterad": True})
+            for code in ("UPD_DOWNLOAD", "UPD_APPLY", "UPD_VERIFY",
+                         "UPD_MANIFEST", "SELF_HEAL"):
+                try:
+                    log.resolve_error(code)
+                except Exception:
+                    pass
+            was_repair = (not newer) and has_changes
+            if was_repair:
+                log.log_app(
+                    f"Självläkning mot {tag} klar: {result.get('copied')} "
+                    f"skadade/saknade filer återställda, "
+                    f"{result.get('removed')} raderade, verifierad OK",
+                    kategori="LÄKNING",
+                )
+            else:
+                log.log_app(
+                    f"Uppdatering till {tag} klar: {result.get('copied')} filer "
+                    f"uppdaterade, {result.get('removed')} raderade, "
+                    f"{result.get('städade', 0)} inaktiva städade, "
+                    f"verifierad OK, backup borttagen"
+                )
+            result.update({
+                "tag": tag,
+                "steg": "klar",
+                "uppdaterad": True,
+                "reparerad": was_repair,
+            })
         else:
             _fel("UPD_VERIFY", str(result.get("fel", "Verifiering misslyckades")))
             result.update({"tag": tag, "steg": "verify"})
@@ -607,19 +908,22 @@ def _run_update_locked(
 
 
 __all__ = [
-    "REPO", "API_BASE", "CODELOAD_BASE", "APP_ROOT", "VERSION_PATH",
+    "REPO", "API_BASE", "CODELOAD_BASE", "ALLOWED_HOSTS",
+    "APP_ROOT", "VERSION_PATH", "MANIFEST_NAME",
     "BACKUP_DIR", "SKIP_DIRS", "SKIP_FILES",
     "UpdaterError",
     "read_installed_version", "parse_version", "is_newer_release",
     "get_latest_release_info", "download_release_archive",
-    "extract_archive", "build_file_hashes", "compare_files",
+    "extract_archive", "verify_manifest", "verify_local_manifest",
+    "build_file_hashes", "compare_files",
     "apply_update", "check_for_new_release", "run_update",
     "cleanup_inactive_files",
     "next_midnight_delay", "auto_update", "CATCHUP_WINDOW_MIN",
 ]
 
 
-if __name__ == "__main__":  # BOOTSTRAP: kör uppdateraren utan GUI
-    _result = run_update()
+if __name__ == "__main__":  # BOOTSTRAP: kör uppdateraren/självläkning utan GUI
+    _force = any(arg in ("--heal", "--repair") for arg in sys.argv[1:])
+    _result = run_update(force_repair=_force)
     print(json.dumps(_result, ensure_ascii=False, indent=2))
     sys.exit(0 if _result.get("ok") else 1)

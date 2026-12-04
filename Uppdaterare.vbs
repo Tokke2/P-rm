@@ -36,7 +36,7 @@ kandidater = Array("python", "py -3")
 exitKod = 1
 For Each pyCmd In kandidater
     cmd = "cmd.exe /c """"" & pyCmd & """ """ & updaterare & _
-          """ > """ & loggFil & """ 2>&1"""
+          """ --heal > """ & loggFil & """ 2>&1"""
     exitKod = sh.Run(cmd, 0, True)
     If exitKod = 0 Then Exit For
 Next

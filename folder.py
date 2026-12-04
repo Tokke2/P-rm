@@ -68,6 +68,7 @@ from Script import (
     loggar as LoggModule,
     logotyp as LogoModule,
     settings_store as SettingsModule,
+    sjalvlakning as SjalvlakningModule,
     streckkod as BarcodeModule,
     updater as UpdaterModule,
     verifikat as VerifikatModule,
@@ -232,6 +233,7 @@ _I18N: dict = {
     "Logotyp": "Logo",
     "🧾 Skapa STANDARD (2 / månad)": "🧾 Create STANDARD (2 / month)",
     "📋 Skapa diagnostikrapport": "📋 Create diagnostics report",
+    "🩺 Självläkning & kontrollera filer": "🩺 Self-heal & verify files",
     "🔗 Koppla Inkscape": "🔗 Link Inkscape",
     "🔌 Koppla bort Inkscape": "🔌 Unlink Inkscape",
     "🖨 Utskriftshistorik (senaste 10)": "🖨 Print history (latest 10)",
@@ -886,11 +888,18 @@ class MainWindow(QMainWindow):
         )
         self._update_inkscape_status()
 
-        # Statusrad
+        # Statusrad (med installerad version + systemhälsa)
+        health = SjalvlakningModule.build_health_summary(
+            APP_ROOT, log=LoggModule.logg
+        )
+        ver_txt = UpdaterModule.read_installed_version()
+        health_txt = "✓ System OK" if health.get("ok") else "⚠ Självläkning rekommenderas"
         status = QLabel(
+            f"v{ver_txt}   ·   {health_txt}   ·   "
             f"{LabelModule.get_export_folder()}   ·   {get_copyright_notice()}"
         )
         status.setContentsMargins(10, 2, 10, 2)
+        self.status_health_label = status
         status_bar = QStatusBar()
         status_bar.addWidget(status)
         self.setStatusBar(status_bar)
@@ -940,6 +949,10 @@ class MainWindow(QMainWindow):
         act_check = QAction("⬇️ Sök uppdatering nu", self)
         act_check.triggered.connect(self.check_updates_clicked)
         upd_menu.addAction(act_check)
+
+        act_heal = QAction("🩺 Självläkning & kontrollera filer", self)
+        act_heal.triggered.connect(self.run_self_healing_clicked)
+        upd_menu.addAction(act_heal)
 
         # Toggle-action dubbelbinds till checkboxen (ensam sanningskälla
         # är checkboxen — Qt emitterar toggled endast vid ändring, så
@@ -1042,6 +1055,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         vec_act = menu.addAction("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
         vec_act.triggered.connect(self.export_print_vector_logo)
+        heal_act = menu.addAction("🩺 Självläkning & kontrollera filer")
+        heal_act.triggered.connect(self.run_self_healing_clicked)
         check = menu.addAction("⬇️ Sök uppdatering nu")
         check.triggered.connect(self.check_updates_clicked)
         about = menu.addAction("ℹ️ Om Pärmetikett Generator")
@@ -1069,6 +1084,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         upd_act = menu.addAction("⬇️ Sök uppdatering nu")
         upd_act.triggered.connect(self.check_updates_clicked)
+        heal_tray_act = menu.addAction("🩺 Självläkning & kontrollera filer")
+        heal_tray_act.triggered.connect(self.run_self_healing_clicked)
         if getattr(self, "act_auto_update", None) is not None:
             menu.addAction(self.act_auto_update)  # samma action = synkad
         menu.addSeparator()
@@ -1135,20 +1152,24 @@ class MainWindow(QMainWindow):
                 self, "Windows", "Genvägar skapas bara på Windows."
             )
             return
-        pythonw = AutostartModule.resolve_pythonw()
-        script = Path(__file__).resolve()
+        esc = SjalvlakningModule.escape_powershell_single_quoted
+        pythonw = esc(AutostartModule.resolve_pythonw())
+        script = esc(str(Path(__file__).resolve()))
+        root_str = esc(str(APP_ROOT))
+        shortcut_name = esc(DESKTOP_SHORTCUT_NAME)
+        ico_str = esc(str(APP_LOGOTYP_ICO.resolve()))
         icon_clause = (
-            f"$lnk.IconLocation = '{APP_LOGOTYP_ICO.resolve()},0'; "
+            f"$lnk.IconLocation = '{ico_str},0'; "
             if APP_LOGOTYP_ICO.is_file() else ""
         )
         ps_command = (
             "$ws = New-Object -ComObject WScript.Shell; "
             "$desktop = [Environment]::GetFolderPath('Desktop'); "
             f"$lnk = $ws.CreateShortcut((Join-Path $desktop "
-            f"'{DESKTOP_SHORTCUT_NAME}')); "
+            f"'{shortcut_name}')); "
             f"$lnk.TargetPath = '{pythonw}'; "
             f"$lnk.Arguments = '\"{script}\"'; "
-            f"$lnk.WorkingDirectory = '{APP_ROOT}'; "
+            f"$lnk.WorkingDirectory = '{root_str}'; "
             f"{icon_clause}"
             "$lnk.Save()"
         )
@@ -1536,6 +1557,14 @@ class MainWindow(QMainWindow):
         upd_btn = QPushButton("⬇️ Sök uppdatering")
         upd_btn.clicked.connect(self.check_updates_clicked)
         upd_row.addWidget(upd_btn)
+        heal_settings_btn = QPushButton("🩺 Självläkning & kontrollera filer")
+        heal_settings_btn.setToolTip(
+            "Kontrollerar och reparerar lokala mappar, inställningar, "
+            "loggar, vektorresurser och samtliga programfiler mot "
+            "RELEASE_MANIFEST.json / GitHub Latest."
+        )
+        heal_settings_btn.clicked.connect(self.run_self_healing_clicked)
+        upd_row.addWidget(heal_settings_btn)
         app_v.addLayout(upd_row)
         self.autostart_checkbox = QCheckBox("🚀 Autostart vid inloggning")
         self.autostart_checkbox.setChecked(
@@ -1621,6 +1650,14 @@ class MainWindow(QMainWindow):
         )
         diag_btn.clicked.connect(self.create_diagnostic_report)
         diag_row.addWidget(diag_btn)
+        heal_help_btn = QPushButton("🩺 Självläkning & kontrollera filer")
+        heal_help_btn.setToolTip(
+            "Självläker lokala resurser/inställningar/loggar och verifierar "
+            "alla programfiler (sha256) — kan även reparera direkt från "
+            "GitHub Latest."
+        )
+        heal_help_btn.clicked.connect(self.run_self_healing_clicked)
+        diag_row.addWidget(heal_help_btn)
         vec_help_btn = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
         vec_help_btn.setToolTip(
             "Exporterar redigerbara tryckvektorfiler (SVG + CMYK-PDF) "
@@ -1785,8 +1822,6 @@ class MainWindow(QMainWindow):
         self.applog_view.setReadOnly(True)
         app_v.addWidget(self.applog_view)
         layout.addWidget(app_group)
-
-        self._refresh_loggar()
 
         self._refresh_loggar()
 
@@ -2315,18 +2350,28 @@ class MainWindow(QMainWindow):
                 )
                 return
 
-        title = re.sub(r'[\\/*?:"<>|]', "", texts[0].split("\n")[0])[:40]
-        title = title.replace(" ", "_") or "etikett"
+        title = SjalvlakningModule.sanitize_filename(
+            texts[0], fallback="etikett", max_len=40
+        )
         out_path = LabelModule.get_export_path(f"{label_type}_{title}.pdf")
 
-        try:
-            c = canvas.Canvas(str(out_path), pagesize=A4, pageCompression=1)
+        def _build_main_pdf(target_pdf: Path) -> None:
+            c = canvas.Canvas(str(target_pdf), pagesize=A4, pageCompression=1)
             if label_type == "index":
                 self._draw_index_labels(c, texts)
             else:
                 self._draw_spine_labels(c, texts)
             c.save()
-            LogoModule.finalize_vector_canvas(c, out_path)
+            LogoModule.finalize_vector_canvas(c, target_pdf)
+
+        try:
+            SjalvlakningModule.atomic_pdf_write(out_path, _build_main_pdf)
+        except SjalvlakningModule.LockedPdfError as locked_exc:
+            LoggModule.logg.log_error("PDF_LOCKED", str(locked_exc))
+            QMessageBox.warning(
+                self, "Filen är öppen", str(locked_exc)
+            )
+            return
         except Exception as exc:
             LoggModule.logg.log_error("PDF_CREATE", str(exc))
             QMessageBox.critical(
@@ -2334,6 +2379,7 @@ class MainWindow(QMainWindow):
             )
             return
 
+        LoggModule.logg.resolve_error("PDF_LOCKED")
         LoggModule.logg.resolve_error("PDF_CREATE")
         LoggModule.logg.log_app(
             f"PDF skapad: {out_path.name} ({len(texts)} etiketter)",
@@ -2343,22 +2389,27 @@ class MainWindow(QMainWindow):
         if self.separate_rows_check.isChecked() and len(texts) > 1:
             created_rows = 0
             for row_text in texts:
-                row_title = re.sub(
-                    r'[\\/*?:"<>|]', "", row_text.split("\n")[0]
-                )[:40].replace(" ", "_") or "etikett"
+                row_title = SjalvlakningModule.sanitize_filename(
+                    row_text, fallback="etikett", max_len=40
+                )
                 row_path = LabelModule.get_export_path(
                     f"{label_type}_{row_title}.pdf"
                 )
                 try:
-                    row_canvas = canvas.Canvas(
-                        str(row_path), pagesize=A4, pageCompression=1
-                    )
-                    if label_type == "index":
-                        self._draw_index_labels(row_canvas, [row_text])
-                    else:
-                        self._draw_spine_labels(row_canvas, [row_text])
-                    row_canvas.save()
-                    LogoModule.finalize_vector_canvas(row_canvas, row_path)
+                    def _build_row_pdf(
+                        target_pdf: Path, _rt: str = row_text
+                    ) -> None:
+                        row_canvas = canvas.Canvas(
+                            str(target_pdf), pagesize=A4, pageCompression=1
+                        )
+                        if label_type == "index":
+                            self._draw_index_labels(row_canvas, [_rt])
+                        else:
+                            self._draw_spine_labels(row_canvas, [_rt])
+                        row_canvas.save()
+                        LogoModule.finalize_vector_canvas(row_canvas, target_pdf)
+
+                    SjalvlakningModule.atomic_pdf_write(row_path, _build_row_pdf)
                     created_rows += 1
                 except Exception as row_exc:
                     LoggModule.logg.log_error(
@@ -2505,6 +2556,10 @@ class MainWindow(QMainWindow):
                 logo_image=self.prepared_logo,
                 vector_logo=self.vector_logo,
             )
+        except SjalvlakningModule.LockedPdfError as locked_exc:
+            LoggModule.logg.log_error("PDF_LOCKED", str(locked_exc))
+            QMessageBox.warning(self, "Filen är öppen", str(locked_exc))
+            return None
         except Exception as exc:
             LoggModule.logg.log_error("ARKIVINDEX_CREATE", str(exc))
             QMessageBox.critical(
@@ -2512,6 +2567,7 @@ class MainWindow(QMainWindow):
                 f"Arkivindex kunde inte skapas:\n{exc}\n\nSe Loggar-fliken."
             )
             return None
+        LoggModule.logg.resolve_error("PDF_LOCKED")
         LoggModule.logg.resolve_error("ARKIVINDEX_CREATE")
         LoggModule.logg.log_app(
             f"Arkivindex skapat: {out_path.name} ({len(entries)} pärmar)"
@@ -2573,11 +2629,19 @@ class MainWindow(QMainWindow):
         out_path = LabelModule.get_export_path(
             VerifikatModule.verifikat_filename(year, count, period=period)
         )
-        try:
-            c = canvas.Canvas(str(out_path), pagesize=A4, pageCompression=1)
+        def _build_verifikat_pdf(target_pdf: Path) -> None:
+            c = canvas.Canvas(str(target_pdf), pagesize=A4, pageCompression=1)
             self._draw_verifikat_labels(c, texts, width, height)
             c.save()
-            LogoModule.finalize_vector_canvas(c, out_path)
+            LogoModule.finalize_vector_canvas(c, target_pdf)
+
+        try:
+            SjalvlakningModule.atomic_pdf_write(out_path, _build_verifikat_pdf)
+        except SjalvlakningModule.LockedPdfError as locked_exc:
+            LoggModule.logg.log_error("PDF_LOCKED", str(locked_exc))
+            if show_message:
+                QMessageBox.warning(self, "Filen är öppen", str(locked_exc))
+            return None
         except Exception as exc:
             LoggModule.logg.log_error("VERIFIKAT_CREATE", str(exc))
             if show_message:
@@ -2586,6 +2650,7 @@ class MainWindow(QMainWindow):
                     f"Verifikat kunde inte skapas:\n{exc}\n\nSe Loggar-fliken."
                 )
             return None
+        LoggModule.logg.resolve_error("PDF_LOCKED")
         # v1.16.0 / v1.17.0: skapar-verifiering — vald logotyp MÅSTE synas i
         # PDF:en (antingen som rasterbild ELLER som äkta vektorbanor/Form).
         logo_ok = (
@@ -2917,17 +2982,90 @@ class MainWindow(QMainWindow):
             )
 
     def check_updates_clicked(self) -> None:
+        self._start_updater_background(force_repair=False)
+
+    def run_self_healing_clicked(self) -> None:
+        """Kör komplett lokal självläkning + filverifiering och erbjuder
+        eller startar automatiskt online-reparation mot GitHub Latest."""
+        report = SjalvlakningModule.heal_startup(
+            APP_ROOT, log=LoggModule.logg
+        )
+        self._refresh_loggar()
+        health = SjalvlakningModule.build_health_summary(
+            APP_ROOT, log=LoggModule.logg
+        )
+        ver_txt = UpdaterModule.read_installed_version()
+        if getattr(self, "status_health_label", None) is not None:
+            health_txt = (
+                "✓ System OK" if health.get("ok")
+                else "⚠ Självläkning rekommenderas"
+            )
+            self.status_health_label.setText(
+                f"v{ver_txt}   ·   {health_txt}   ·   "
+                f"{LabelModule.get_export_folder()}   ·   "
+                f"{get_copyright_notice()}"
+            )
+
+        healed_lines = (
+            "\n".join(f"• {step}" for step in report.get("lakta_steg", []))
+            or "• Inga lokala skador behövde åtgärdas."
+        )
+        if not report.get("ok"):
+            issues = (
+                list(report.get("manifest_avvikelser", []))
+                + list(report.get("syntax_fel", []))
+            )
+            issue_preview = "\n".join(f"• {it}" for it in issues[:8])
+            QMessageBox.information(
+                self,
+                "Självläkning reparerar filer",
+                f"Lokala filavvikelser upptäcktes ({len(issues)} st):\n"
+                f"{issue_preview}\n\n"
+                "Lokal självläkning klar:\n"
+                f"{healed_lines}\n\n"
+                "Hämtar nu verifierade originalfiler från GitHub Latest "
+                "och återställer automatiskt…",
+            )
+            self._start_updater_background(force_repair=True)
+            return
+
+        answer = QMessageBox.question(
+            self,
+            "Självläkning & Hälsokontroll ✅",
+            f"✓ Lokal hälsokontroll klar (v{ver_txt})!\n\n"
+            f"• Alla {health.get('manifest_antal', 0)} spårade projektfiler "
+            "matchar RELEASE_MANIFEST.json (SHA-256 OK)\n"
+            "• Alla Python-moduler, inställningar, loggar och vektorresurser "
+            "är 100 % hela\n\n"
+            f"Lokal självläkning:\n{healed_lines}\n\n"
+            "Vill du även verifiera samtliga filer online mot senaste "
+            "GitHub-releasen?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self._start_updater_background(force_repair=True)
+
+    def _start_updater_background(self, force_repair: bool = False) -> None:
         if self._upd_thread is not None and self._upd_thread.is_alive():
             QMessageBox.information(
-                self, "Pågår", "En uppdateringskontroll körs redan — vänta lite."
+                self, "Pågår", "En kontroll/reparation körs redan — vänta lite."
             )
             return
-        LoggModule.logg.log_app(
-            "Uppdatering startad manuellt (filjämförelse mot Latest-release)"
-        )
+        if force_repair:
+            LoggModule.logg.log_app(
+                "Självläkning & online-filverifiering startad manuellt",
+                kategori="LÄKNING",
+            )
+        else:
+            LoggModule.logg.log_app(
+                "Uppdatering startad manuellt (filjämförelse mot Latest-release)"
+            )
         result_queue: "queue.Queue[dict]" = queue.Queue()
         self._upd_thread = threading.Thread(
-            target=lambda: result_queue.put(UpdaterModule.run_update()),
+            target=lambda: result_queue.put(
+                UpdaterModule.run_update(force_repair=force_repair)
+            ),
             daemon=True,
         )
         self._upd_thread.start()
@@ -2942,21 +3080,36 @@ class MainWindow(QMainWindow):
 
     def _show_update_result(self, result: dict) -> None:
         if result.get("ok") and result.get("uppdaterad"):
+            was_repair = bool(result.get("reparerad"))
+            heading = (
+                "Självläkning klar ✅" if was_repair
+                else "Uppdatering klar ✅"
+            )
+            action_line = (
+                f"Återställda/reparerade mot {result.get('tag')}!"
+                if was_repair
+                else f"Uppdaterad till {result.get('tag')}!"
+            )
             QMessageBox.information(
-                self, "Uppdatering klar ✅",
-                f"Uppdaterad till {result.get('tag')}!\n\n"
-                f"Uppdaterade filer: {result.get('copied')}\n"
+                self, heading,
+                f"{action_line}\n\n"
+                f"Återställda/uppdaterade filer: {result.get('copied')}\n"
                 f"Raderade gamla filer: {result.get('removed')}\n"
                 f"Oförändrade: {result.get('unchanged')}\n\n"
-                f"Verifiering: OK\n"
+                f"SHA-256-verifiering: OK\n"
                 f"Backup: borttagen efter lyckad verifiering\n\n"
                 f"Appen startas om automatiskt så att alla ändringar "
                 f"gäller.\n{get_copyright_notice()}",
             )
             self._restart_app()
         elif result.get("ok"):
+            title = (
+                "Självläkning verifierad ✅"
+                if result.get("verifierad_mot_release")
+                else "Ingen uppdatering behövs"
+            )
             QMessageBox.information(
-                self, "Ingen uppdatering behövs",
+                self, title,
                 result.get("meddelande", "Du har redan senaste versionen."),
             )
         else:
@@ -3075,6 +3228,9 @@ class MainWindow(QMainWindow):
 def main() -> None:
     """Startar Pärmetikett Generator (Qt6)."""
     global CURRENT_LANGUAGE
+    # v1.18.0: global kraschsköld + komplett lokal självläkning vid start
+    SjalvlakningModule.install_crash_shield(log=LoggModule.logg)
+    SjalvlakningModule.heal_startup(APP_ROOT, log=LoggModule.logg)
     # RENT REPO (v1.10.2 / v1.17.0): brandfiler (SVG + tryck-CMYK + ikoner +
     # .ico) samt UI-vektorikoner skapas lokalt om de saknas — skriver
     # ALDRIG över användarredigerade filer.

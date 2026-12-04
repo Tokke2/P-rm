@@ -6,6 +6,51 @@ PDF-etiketter för pärmar och arkivering: ryggetiketter (41×64 mm /
 
 ## Nya förbättringar
 
+### v1.18.0 — Ren release-sida + självläkande motor + stabilitet & säkerhetshärdning
+
+* **Städad GitHub Releases-sida + komplett verifierad release**:
+  * Samtliga 45 äldre releaser och taggar är bortstädade från GitHub
+    Releases så att sidan enbart visar den rena, verifierade **Latest**-
+    releasen med **samtliga 55 projektfiler** sha256-säkrade i
+    `RELEASE_MANIFEST.json`.
+* **Tvåskiktad självläkande funktion (`Script/sjalvlakning.py` + `Script/updater.py`)**:
+  * **Lokal självläkning vid varje start + via "🩺 Självläkning & kontrollera filer"**
+    (i menyn *Uppdatera*, *Inställningar*, *Hjälp*, högerklicksmenyn och
+    systemfältet):
+    * Återställer avbrutna uppdateringar ur kvarbliven `Uppdatering_backup/`
+      och städar bort mappen när installationen är hel.
+    * Säkerställer alla lokala datamappar, reparerar korrupta loggrader/NUL-
+      tecken i JSONL-loggar (`LogManager.heal_logs`), klampar ogiltiga
+      inställningsintervall i `settings.json`, **länkar automatiskt om
+      flyttad logotyp** om programmappen flyttats till en ny disk/mapp och
+      rensar döda Inkscape-sökvägar.
+    * Återskapar trasiga/0-byte genererade PNG/ICO/PDF-brandfiler utan att
+      **någonsin** röra giltiga användarredigerade SVG-filer (§5b), och
+      uppdaterar Windows-autostart om programmappen flyttats.
+  * **Automatisk online-reparation även vid samma versionsnummer**:
+    * `updater.verify_local_manifest()` + `run_update(..., force_repair=...)`
+      (samt `Uppdaterare.vbs` / `python Script/updater.py --heal`) upptäcker
+      och återställer saknade eller skadade programfiler direkt från
+      GitHub Latest **även när installerad version redan är den senaste**.
+* **Stabilisering & säkerhetshärdning i hela appen**:
+  * **Säker arkivuppackning & nätverk**: strikt HTTPS- och värd-allowlist
+    (`api.github.com`, `codeload.github.com`), taggvalidering, automatiska
+    omförsök vid tillfälliga nätverksfel, atomisk `.part`-nedladdning samt
+    skydd mot path traversal (`..`), symlänkar och arkivbomber i
+    `extract_archive` + atomisk filkopiering med full rollback vid I/O-fel.
+  * **Atomiska skrivningar & låsskydd**: trådsäker `RLock` + atomisk
+    `.tmp → replace` i `LogManager` (med storlekstak 1 000 poster i
+    live-loggen), atomisk PDF-skrivning (`atomic_pdf_write`) som bevarar
+    befintlig PDF oskadad om filen råkar vara öppen i Adobe Reader, säker
+    Windows-filnamnstvätt (`CON`/`NUL`/`COM1` m.fl.) och säker PowerShell-
+    escapning vid skapande av skrivbordsgenväg.
+  * **Global kraschsköld & integritetsskydd**: `install_crash_shield()`
+    fångar oväntade fel i huvudtråd och bakgrundstrådar till felloggen
+    (`CRASH_GUARD`) utan tyst krasch, och alla hemkatalogssökvägar
+    (`C:\Users\…`, `/home/…`) maskeras automatiskt i loggar och
+    diagnostikrapporter.
+* Tester: 16 nya — **326 st totalt**
+
 ### v1.17.0 — Ny skarp logotyp v2 överallt + äkta redigerbar tryckvektor + nya vektorikoner
 
 * **Bättre, skarpare logotyp v2 — används överallt (`Script/appbrand.py`)**:

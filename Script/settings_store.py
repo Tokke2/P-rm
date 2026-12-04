@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 try:
     from Script import loggar as _LoggModule
@@ -51,7 +51,7 @@ SETTINGS_BAK_PATH = SETTINGS_PATH.with_suffix(".json.bak")
 
 def diagnose_settings(
     path: Path = SETTINGS_PATH,
-    bak_path: Path = SETTINGS_BAK_PATH,
+    bak_path: Optional[Path] = None,
 ) -> bool:
     """Självdiagnos av settings.json (förslag #9).
 
@@ -61,11 +61,19 @@ def diagnose_settings(
       (eller skapa färsk standardfil) och returnera True.
     Kraschar ALDRIG — alla fel loggas och hanteras.
     """
+    path = Path(path)
+    if bak_path is None:
+        bak_path = (
+            SETTINGS_BAK_PATH if path == SETTINGS_PATH
+            else path.with_suffix(".json.bak")
+        )
+    else:
+        bak_path = Path(bak_path)
     try:
         if not path.exists():
             save_settings(dict(DEFAULT_SETTINGS), path)
             try:
-                save_settings(dict(DEFAULT_SETTINGS), bak_path)
+                shutil.copyfile(path, bak_path)
             except Exception:
                 pass
             return False
@@ -73,7 +81,16 @@ def diagnose_settings(
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("rot-element är inte ett objekt")
-        save_settings(data, bak_path)  # frisk backup av giltig fil
+        if not str(bak_path).endswith(".bak"):
+            save_settings(data, bak_path)
+        else:
+            bak_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_bak = bak_path.with_name(f"{bak_path.name}.tmp")
+            tmp_bak.write_text(
+                json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True),
+                encoding="utf-8",
+            )
+            tmp_bak.replace(bak_path)
         return False
     except Exception:
         # Korrupt fil → reparera från .bak (eller färsk standard).
@@ -137,14 +154,15 @@ def save_settings(settings: Dict[str, Any], path: Path = SETTINGS_PATH) -> bool:
     try:
         data = {key: _coerce(key, settings.get(key)) for key in DEFAULT_SETTINGS}
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.tmp")
+        tmp = path.with_name(f"{path.name}.tmp")
         with tmp.open("w", encoding="utf-8") as handle:
             json.dump(data, handle, indent=2, ensure_ascii=False, sort_keys=True)
         tmp.replace(path)  # atomisk byt — ingen halvskriven fil kan läsas
-        try:
-            shutil.copyfile(path, path.with_suffix(".json.bak"))
-        except OSError:
-            pass  # backup är ett skyddsnät, aldrig en stoppblock
+        if not path.name.endswith(".bak"):
+            try:
+                shutil.copyfile(path, path.with_suffix(".json.bak"))
+            except OSError:
+                pass  # backup är ett skyddsnät, aldrig en stoppblock
         _LoggModule.logg.resolve_error("SETTINGS_SAVE")
         return True
     except (OSError, TypeError, ValueError) as exc:
