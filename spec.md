@@ -5,10 +5,32 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.34 — Sammanslagen & uppdaterad
+  Specifikation v7.35 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.35 — ÄNDRINGAR (2026-12-04, v1.19.0 — Batch #5 förslag #2 & #3)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARVAL: "2,3" ur Aktiv batch #5:
+    - #2 Dubbelsidig rygglapp (fram- & insida):
+      * Script/label.py: mirror_x_for_duplex() + draw_label_backside()
+        ritar speglad baksida på nästa A4-sida (x_back = A4_WIDTH - x_front - width)
+        så fram- och baksida passar på millimetern vid dubbelsidig utskrift.
+        Visar pärmens rubrik + innehållslista (eller skrivlinjer om fältet lämnas tomt).
+      * Bakåtkompatibel inställningsnyckel (§4): settings_store.DEFAULT_SETTINGS["duplex_backside"] = False.
+      * GUI (folder.py): synkad kryssruta "🔄 Dubbelsidig rygglapp (innehåll på baksidan)"
+        i Generator & Inställningar + baksidesfält bredvid varje etikettrad.
+    - #3 Lokal säkerhetskopiering i ett klick (ZIP):
+      * Ny modul Script/lokal_backup.py: create_local_backup() & restore_local_backup()
+        packar inställningar, profiler, logotyper och lokala datafiler atomiskt
+        med SHA-256 BACKUP_MANIFEST.json; återställning blockerar path traversal,
+        symlänkar, arkivbomber och programkod (.py/.vbs/.exe) samt länkar
+        automatiskt om flyttad last_logo_path på den nya datorn.
+      * GUI & ikoner: "📦 Säkerhetskopiera lokal data (ZIP)" &
+        "📥 Återställ lokal backup (ZIP)…" i menyn Uppdatera, Inställningar och Hjälp
+        + nya vektorikoner backup_zip och restore_zip.
+  · Tester: 6 nya i tests/test_dubbelsidig_och_backup.py — 334 st totalt.
+-->
   v7.34 — ÄNDRINGAR (2026-12-04, v1.18.2 — donationsmeny i app+git + skarpare logotyp v3 + vektorikoner v3)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARÖNSKEMÅL: "donationsmenyn i appen med upgifterr ska varaq kvar,

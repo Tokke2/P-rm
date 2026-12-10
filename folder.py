@@ -67,6 +67,7 @@ from Script import (
     label as LabelModule,
     loggar as LoggModule,
     logotyp as LogoModule,
+    lokal_backup as LokalBackupModule,
     settings_store as SettingsModule,
     sjalvlakning as SjalvlakningModule,
     streckkod as BarcodeModule,
@@ -163,6 +164,12 @@ _I18N: dict = {
     "💖 Stöd Pärmetikett Generator…": "💖 Support Pärmetikett Generator…",
     "💖 Visa donationsuppgifter…": "💖 Show donation details…",
     "💖 Stöd / Donera": "💖 Support / Donate",
+    "🔄 Dubbelsidig rygglapp (innehåll på baksidan)":
+        "🔄 Double-sided spine label (contents on back)",
+    "📦 Säkerhetskopiera lokal data (ZIP)":
+        "📦 Back up local data (ZIP)",
+    "📥 Återställ lokal backup (ZIP)…":
+        "📥 Restore local backup (ZIP)…",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
     "⭐ Ge en stjärna på GitHub": "⭐ Star on GitHub",
@@ -848,6 +855,7 @@ class MainWindow(QMainWindow):
                 self.logo_path = None
 
         self.label_rows: List[tuple] = []   # (QCheckBox, QPlainTextEdit)
+        self.label_back_editors: List[QPlainTextEdit] = []
         self._upd_thread: Optional[threading.Thread] = None
         # v1.15.0 (§11 energi): avstaggerad sparning av panel-bredder —
         # ingen disk-skrivning vid VARJE pixeldrag, bara 400 ms efter sista.
@@ -977,6 +985,11 @@ class MainWindow(QMainWindow):
 
         act_autostart_menu = upd_menu.addAction("📂 Öppna Export-mappen")
         act_autostart_menu.triggered.connect(self.open_export_folder)
+        upd_menu.addSeparator()
+        act_backup_zip = upd_menu.addAction("📦 Säkerhetskopiera lokal data (ZIP)")
+        act_backup_zip.triggered.connect(self.backup_local_data_clicked)
+        act_restore_zip = upd_menu.addAction("📥 Återställ lokal backup (ZIP)…")
+        act_restore_zip.triggered.connect(self.restore_local_backup_clicked)
 
         # ── Donera / Stöd (egen toppmeny i menyraden) ────
         donate_menu = menu_bar.addMenu("💖 &Donera / Stöd")
@@ -1500,9 +1513,26 @@ class MainWindow(QMainWindow):
         right = QWidget()
         right_v = QVBoxLayout(right)
         right_v.setContentsMargins(4, 0, 0, 0)
+        right_hdr_row = QHBoxLayout()
         right_header = QLabel("Etiketttext")
         right_header.setObjectName("h1")
-        right_v.addWidget(right_header)
+        right_hdr_row.addWidget(right_header)
+        right_hdr_row.addStretch(1)
+        self.duplex_gen_check = QCheckBox(
+            "🔄 Dubbelsidig rygglapp (innehåll på baksidan)"
+        )
+        self.duplex_gen_check.setToolTip(
+            "Skapar speglad baksida (Sida 2, 4 …) med pärmens innehållslista "
+            "som syns genom plastfickans insida vid dubbelsidig utskrift."
+        )
+        self.duplex_gen_check.setChecked(
+            bool(self.saved.get("duplex_backside", False))
+        )
+        self.duplex_gen_check.toggled.connect(
+            lambda checked: self._on_duplex_toggled(checked)
+        )
+        right_hdr_row.addWidget(self.duplex_gen_check)
+        right_v.addLayout(right_hdr_row)
         rows_scroll = QScrollArea()
         rows_scroll.setWidgetResizable(True)
         rows_scroll.setFrameShape(QFrame.NoFrame)
@@ -1585,6 +1615,20 @@ class MainWindow(QMainWindow):
             bool(self.saved.get("logo_contrast", False))
         )
         etikett_v.addWidget(self.logo_contrast_check)
+        self.duplex_check = QCheckBox(
+            "🔄 Dubbelsidig rygglapp (innehåll på baksidan)"
+        )
+        self.duplex_check.setToolTip(
+            "Ritar speglad baksida på nästa A4-sida så innehållslistan syns "
+            "genom plastfickans insida vid dubbelsidig utskrift."
+        )
+        self.duplex_check.setChecked(
+            bool(self.saved.get("duplex_backside", False))
+        )
+        self.duplex_check.toggled.connect(
+            lambda checked: self._on_duplex_toggled(checked)
+        )
+        etikett_v.addWidget(self.duplex_check)
         antal_row = QHBoxLayout()
         antal_row.addWidget(QLabel("Antal etiketter:"))
         self.antal_spin = ParmSpinBox()
@@ -1623,6 +1667,24 @@ class MainWindow(QMainWindow):
         heal_settings_btn.clicked.connect(self.run_self_healing_clicked)
         upd_row.addWidget(heal_settings_btn)
         app_v.addLayout(upd_row)
+
+        backup_row = QHBoxLayout()
+        backup_btn = QPushButton("📦 Säkerhetskopiera lokal data (ZIP)")
+        backup_btn.setToolTip(
+            "Sparar alla lokala inställningar, profiler och logotyper i ett "
+            ".zip-paket i export-mappen (ett klick inför datorbyte)."
+        )
+        backup_btn.clicked.connect(self.backup_local_data_clicked)
+        backup_row.addWidget(backup_btn)
+        restore_btn = QPushButton("📥 Återställ lokal backup (ZIP)…")
+        restore_btn.setToolTip(
+            "Återställer inställningar, profiler och logotyper från ett "
+            "tidigare sparat .zip-paket."
+        )
+        restore_btn.clicked.connect(self.restore_local_backup_clicked)
+        backup_row.addWidget(restore_btn)
+        backup_row.addStretch(1)
+        app_v.addLayout(backup_row)
         self.autostart_checkbox = QCheckBox("🚀 Autostart vid inloggning")
         self.autostart_checkbox.setChecked(
             AutostartModule.is_autostart_enabled()
@@ -1728,6 +1790,13 @@ class MainWindow(QMainWindow):
         )
         donate_help_btn.clicked.connect(self._show_support_dialog)
         diag_row.addWidget(donate_help_btn)
+        backup_help_btn = QPushButton("📦 Säkerhetskopiera lokal data (ZIP)")
+        backup_help_btn.setToolTip(
+            "Skapar ett .zip-paket med alla lokala inställningar, profiler "
+            "och logotyper."
+        )
+        backup_help_btn.clicked.connect(self.backup_local_data_clicked)
+        diag_row.addWidget(backup_help_btn)
         diag_row.addStretch(1)
         layout.addLayout(diag_row)
         help_view = QPlainTextEdit()
@@ -1904,10 +1973,28 @@ class MainWindow(QMainWindow):
                 return value
         return "rygg_tjock"
 
+    def _on_duplex_toggled(self, checked: bool) -> None:
+        """Synkar dubbelsidig-kryssrutan mellan Generator och Inställningar."""
+        for cb in (
+            getattr(self, "duplex_check", None),
+            getattr(self, "duplex_gen_check", None),
+        ):
+            if cb is not None and cb.isChecked() != checked:
+                cb.blockSignals(True)
+                cb.setChecked(checked)
+                cb.blockSignals(False)
+        if getattr(self, "antal_spin", None) is not None:
+            self.update_label_fields(True)
+            self.save_settings()
+
     def update_label_fields(self, preserve: bool = False) -> None:
-        """Skapar/uppdaterar textfälten (med checkruta per rad)."""
+        """Skapar/uppdaterar textfälten (med checkruta + ev. baksidesfält)."""
         previous = (
             [editor.toPlainText().strip() for _cb, editor in self.label_rows]
+            if preserve else []
+        )
+        previous_back = (
+            [ed.toPlainText().strip() for ed in self.label_back_editors]
             if preserve else []
         )
         previous_include = (
@@ -1920,10 +2007,18 @@ class MainWindow(QMainWindow):
             if widget:
                 widget.deleteLater()
         self.label_rows.clear()
+        self.label_back_editors.clear()
 
-        count = 12 if self._label_type_value() == "index" else (
-            self.antal_spin.value()
+        is_index = self._label_type_value() == "index"
+        show_back = bool(
+            not is_index
+            and getattr(self, "duplex_gen_check", None) is not None
+            and self.duplex_gen_check.isChecked()
         )
+        if getattr(self, "duplex_gen_check", None) is not None:
+            self.duplex_gen_check.setEnabled(not is_index)
+
+        count = 12 if is_index else self.antal_spin.value()
         for index in range(count):
             row = QWidget()
             row_layout = QHBoxLayout(row)
@@ -1938,12 +2033,27 @@ class MainWindow(QMainWindow):
             name.setMinimumWidth(88)
             row_layout.addWidget(name)
             editor = QPlainTextEdit()
-            editor.setFixedHeight(44)
+            editor.setPlaceholderText(
+                tr_text("Framsida (ryggtext)…") if show_back else ""
+            )
+            editor.setFixedHeight(48 if show_back else 44)
             if index < len(previous):
                 editor.setPlainText(previous[index])
             row_layout.addWidget(editor, 1)
+
+            back_editor = QPlainTextEdit()
+            back_editor.setPlaceholderText(
+                tr_text("Baksida / innehåll (valfri — tomt = skrivlinjer)")
+            )
+            back_editor.setFixedHeight(48)
+            if index < len(previous_back):
+                back_editor.setPlainText(previous_back[index])
+            back_editor.setVisible(show_back)
+            row_layout.addWidget(back_editor, 1)
+
             self.rows_layout.addWidget(row)
             self.label_rows.append((include, editor))
+            self.label_back_editors.append(back_editor)
         self.rows_layout.addStretch(1)
 
     def _included_texts(self) -> List[str]:
@@ -1953,6 +2063,21 @@ class MainWindow(QMainWindow):
             for include, editor in self.label_rows
             if include.isChecked()
         ]
+
+    def _included_label_pairs(self) -> List[tuple]:
+        """(framsida, baksida) för ikryssade rader med icke-tom framsida."""
+        pairs: List[tuple] = []
+        for idx, (include, editor) in enumerate(self.label_rows):
+            if not include.isChecked():
+                continue
+            front = editor.toPlainText().strip()
+            back = (
+                self.label_back_editors[idx].toPlainText().strip()
+                if idx < len(self.label_back_editors) else ""
+            )
+            if front:
+                pairs.append((front, back))
+        return pairs
 
     def add_label_hotkey(self) -> None:
         """Ctrl+N lägger till ett etikettfält (max 50)."""
@@ -1989,6 +2114,7 @@ class MainWindow(QMainWindow):
             "auto_update_daily": self.auto_update_checkbox.isChecked(),
             "minimize_to_tray": self.tray_checkbox.isChecked(),
             "separate_row_pdfs": self.separate_rows_check.isChecked(),
+            "duplex_backside": self.duplex_check.isChecked(),
             "start_minimized": self.start_minimized_check.isChecked(),
             "log_retention_days": self.log_retention_spin.value(),
             "inkscape_path": LogoModule.get_preferred_inkscape(),
@@ -2341,7 +2467,9 @@ class MainWindow(QMainWindow):
     # KLIPPLINJER
     # ──────────────────────────────────────────────────────
 
-    def _draw_cut_lines(self, c, width, height, cols, rows) -> None:
+    def _draw_cut_lines(
+        self, c, width, height, cols, rows, *, mirrored: bool = False
+    ) -> None:
         if not self.cut_lines_check.isChecked():
             return
         from reportlab.lib import colors as rl_colors
@@ -2352,7 +2480,11 @@ class MainWindow(QMainWindow):
         c.setDash(2, 2)
         x_positions = set()
         for col in range(cols):
-            x_left = PDF_SIDE_MARGIN + col * (width + PDF_SPACING)
+            x_front = PDF_SIDE_MARGIN + col * (width + PDF_SPACING)
+            x_left = (
+                LabelModule.mirror_x_for_duplex(x_front, width, A4_WIDTH)
+                if mirrored else x_front
+            )
             x_positions.add(round(x_left, 3))
             x_positions.add(round(x_left + width, 3))
         for x in sorted(x_positions):
@@ -2395,6 +2527,12 @@ class MainWindow(QMainWindow):
         self.on_logo_top_changed(save=False)
         label_type = self._label_type_value()
         all_texts = self._included_texts()
+        all_pairs = self._included_label_pairs()
+        duplex_active = bool(
+            label_type != "index"
+            and getattr(self, "duplex_check", None) is not None
+            and self.duplex_check.isChecked()
+        )
 
         if label_type == "index":
             if len(self.label_rows) != 12:
@@ -2405,12 +2543,15 @@ class MainWindow(QMainWindow):
             texts = [t for t in all_texts if t] or [
                 editor.toPlainText().strip() for _cb, editor in self.label_rows
             ]
+            back_texts: List[str] = []
         else:
-            texts = (
-                [t for t in all_texts if t]
+            selected_pairs = (
+                all_pairs
                 if self.multi_label_check.isChecked()
-                else ([all_texts[0]] if all_texts and all_texts[0] else [])
+                else (all_pairs[:1] if all_pairs else [])
             )
+            texts = [front for front, _back in selected_pairs]
+            back_texts = [back for _front, back in selected_pairs]
             if not texts:
                 QMessageBox.critical(
                     self, "Fel",
@@ -2429,7 +2570,9 @@ class MainWindow(QMainWindow):
             if label_type == "index":
                 self._draw_index_labels(c, texts)
             else:
-                self._draw_spine_labels(c, texts)
+                self._draw_spine_labels(
+                    c, texts, back_texts=back_texts, duplex=duplex_active
+                )
             c.save()
             LogoModule.finalize_vector_canvas(c, target_pdf)
 
@@ -2450,14 +2593,16 @@ class MainWindow(QMainWindow):
 
         LoggModule.logg.resolve_error("PDF_LOCKED")
         LoggModule.logg.resolve_error("PDF_CREATE")
+        duplex_note = " · dubbelsidig" if duplex_active else ""
         LoggModule.logg.log_app(
-            f"PDF skapad: {out_path.name} ({len(texts)} etiketter)",
+            f"PDF skapad: {out_path.name} ({len(texts)} etiketter{duplex_note})",
             kategori="PDF",
         )
         # #5: separata PDF:er per rad utöver den samlade filen
         if self.separate_rows_check.isChecked() and len(texts) > 1:
             created_rows = 0
-            for row_text in texts:
+            for idx_row, row_text in enumerate(texts):
+                row_back = back_texts[idx_row] if idx_row < len(back_texts) else ""
                 row_title = SjalvlakningModule.sanitize_filename(
                     row_text, fallback="etikett", max_len=40
                 )
@@ -2466,7 +2611,9 @@ class MainWindow(QMainWindow):
                 )
                 try:
                     def _build_row_pdf(
-                        target_pdf: Path, _rt: str = row_text
+                        target_pdf: Path,
+                        _rt: str = row_text,
+                        _rb: str = row_back,
                     ) -> None:
                         row_canvas = canvas.Canvas(
                             str(target_pdf), pagesize=A4, pageCompression=1
@@ -2474,7 +2621,10 @@ class MainWindow(QMainWindow):
                         if label_type == "index":
                             self._draw_index_labels(row_canvas, [_rt])
                         else:
-                            self._draw_spine_labels(row_canvas, [_rt])
+                            self._draw_spine_labels(
+                                row_canvas, [_rt],
+                                back_texts=[_rb], duplex=duplex_active,
+                            )
                         row_canvas.save()
                         LogoModule.finalize_vector_canvas(row_canvas, target_pdf)
 
@@ -2525,7 +2675,14 @@ class MainWindow(QMainWindow):
         )
         self.open_file(out_path)
 
-    def _draw_spine_labels(self, c, texts: List[str]) -> None:
+    def _draw_spine_labels(
+        self,
+        c,
+        texts: List[str],
+        *,
+        back_texts: Optional[List[str]] = None,
+        duplex: bool = False,
+    ) -> None:
         if not texts:
             return
         width = (
@@ -2535,30 +2692,159 @@ class MainWindow(QMainWindow):
         height = BINDER_HEIGHT
         cols, rows = self._grid_size(width, height)
         per_page = cols * rows
-        self._draw_cut_lines(c, width, height, cols, rows)
         font_name = LabelModule.get_bold_font()
-        for index, text in enumerate(texts):
-            if index and index % per_page == 0:
+        backs = list(back_texts) if back_texts is not None else []
+        heading_txt = (
+            "CONTENTS" if CURRENT_LANGUAGE == "en" else "INNEHÅLL"
+        )
+
+        for page_start in range(0, len(texts), per_page):
+            if page_start > 0:
                 c.showPage()
-                self._draw_cut_lines(c, width, height, cols, rows)
-            slot = index % per_page
-            col, row = divmod(slot, rows)
-            x = PDF_SIDE_MARGIN + col * (width + PDF_SPACING)
-            y = (A4_HEIGHT - PDF_TOP_MARGIN - (row + 1) * height
-                 - row * PDF_SPACING)
-            LabelModule.draw_single_label(
-                c, x, y, width, height, text,
-                prepared_logo_image=self.prepared_logo,
-                base_font_name=font_name,
-                fill_text=True,
-                barcode_text=(
-                    self._barcode_text_for(text)
-                    if self.barcode_check.isChecked() else None
-                ),
-                corner_marks=self.corner_marks_check.isChecked(),
-                logo_contrast=self.logo_contrast_check.isChecked(),
-                vector_logo=self.vector_logo,
+            chunk_front = texts[page_start: page_start + per_page]
+            chunk_back = [
+                backs[page_start + idx] if (page_start + idx) < len(backs) else ""
+                for idx in range(len(chunk_front))
+            ]
+
+            # 1) Framsida
+            self._draw_cut_lines(c, width, height, cols, rows, mirrored=False)
+            for slot, text in enumerate(chunk_front):
+                col, row = divmod(slot, rows)
+                x = PDF_SIDE_MARGIN + col * (width + PDF_SPACING)
+                y = (A4_HEIGHT - PDF_TOP_MARGIN - (row + 1) * height
+                     - row * PDF_SPACING)
+                LabelModule.draw_single_label(
+                    c, x, y, width, height, text,
+                    prepared_logo_image=self.prepared_logo,
+                    base_font_name=font_name,
+                    fill_text=True,
+                    barcode_text=(
+                        self._barcode_text_for(text)
+                        if self.barcode_check.isChecked() else None
+                    ),
+                    corner_marks=self.corner_marks_check.isChecked(),
+                    logo_contrast=self.logo_contrast_check.isChecked(),
+                    vector_logo=self.vector_logo,
+                )
+
+            # 2) Baksida / insida (speglad X-koordinat för dubbelsidig A4-utskrift)
+            if duplex:
+                c.showPage()
+                self._draw_cut_lines(
+                    c, width, height, cols, rows, mirrored=True
+                )
+                for slot, text in enumerate(chunk_front):
+                    col, row = divmod(slot, rows)
+                    x_front = PDF_SIDE_MARGIN + col * (width + PDF_SPACING)
+                    x_back = LabelModule.mirror_x_for_duplex(
+                        x_front, width, A4_WIDTH
+                    )
+                    y = (A4_HEIGHT - PDF_TOP_MARGIN - (row + 1) * height
+                         - row * PDF_SPACING)
+                    LabelModule.draw_label_backside(
+                        c, x_back, y, width, height,
+                        text, chunk_back[slot],
+                        base_font_name=font_name,
+                        corner_marks=self.corner_marks_check.isChecked(),
+                        heading_label=heading_txt,
+                    )
+
+    # ──────────────────────────────────────────────────────
+    # LOKAL SÄKERHETSKOPIERING & ÅTERSTÄLLNING (ZIP, Batch #5 #3)
+    # ──────────────────────────────────────────────────────
+
+    def backup_local_data_clicked(self) -> None:
+        """Skapar lokal ZIP-backup i ett klick av inställningar, profiler & logotyper."""
+        self.save_settings()
+        res = LokalBackupModule.create_local_backup(app_root=APP_ROOT)
+        if not res.get("ok"):
+            err = str(res.get("fel") or "Okänt fel vid säkerhetskopiering")
+            LoggModule.logg.log_error("BACKUP_ZIP", err)
+            QMessageBox.critical(
+                self, "Säkerhetskopiering misslyckades", err
             )
+            return
+        zpath = Path(res["zip_path"])
+        fcount = int(res.get("file_count", 0))
+        LoggModule.logg.resolve_error("BACKUP_ZIP")
+        LoggModule.logg.log_app(
+            f"Lokal säkerhetskopia skapad: {zpath.name} ({fcount} filer)",
+            kategori="BACKUP",
+        )
+        QMessageBox.information(
+            self,
+            "Lokal säkerhetskopia skapad",
+            f"✓ {zpath.name}\n\n"
+            f"Antal sparade filer: {fcount} st\n"
+            f"Sparad i:\n{zpath.parent}\n\n"
+            "Ta med denna .zip-fil vid datorbyte och välj "
+            "'📥 Återställ lokal backup (ZIP)…' på den nya datorn.",
+        )
+        self._open_folder_in_os(zpath.parent)
+
+    def restore_local_backup_clicked(self) -> None:
+        """Väljer en lokal .zip-backup och återställer inställningar & logotyper."""
+        start_dir = str(LabelModule.get_export_folder())
+        chosen, _flt = QFileDialog.getOpenFileName(
+            self,
+            tr_text("📥 Återställ lokal backup (ZIP)…"),
+            start_dir,
+            "ZIP-säkerhetskopia (*.zip)",
+        )
+        if not chosen:
+            return
+        res = LokalBackupModule.restore_local_backup(Path(chosen), app_root=APP_ROOT)
+        if not res.get("ok"):
+            err = str(res.get("fel") or "Kunde inte återställa säkerhetskopian.")
+            LoggModule.logg.log_error("BACKUP_RESTORE", err)
+            QMessageBox.critical(
+                self, "Återställning misslyckades", err
+            )
+            return
+
+        # Ladda om återställda inställningar och logotyper direkt i GUI:t
+        self.saved = SettingsModule.load_settings()
+        self.duplex_check.setChecked(
+            bool(self.saved.get("duplex_backside", False))
+        )
+        self.multi_label_check.setChecked(
+            bool(self.saved.get("multi_label", False))
+        )
+        self.cut_lines_check.setChecked(
+            bool(self.saved.get("cut_lines", True))
+        )
+        self.corner_marks_check.setChecked(
+            bool(self.saved.get("corner_marks", False))
+        )
+        self.barcode_check.setChecked(
+            bool(self.saved.get("barcode_labels", False))
+        )
+        self.logo_contrast_check.setChecked(
+            bool(self.saved.get("logo_contrast", True))
+        )
+        self.antal_spin.setValue(int(self.saved.get("label_count", 1)))
+        LogoModule.set_preferred_inkscape(
+            str(self.saved.get("inkscape_path", "") or "")
+        )
+        self._update_inkscape_status()
+        self._refresh_logo_combo()
+        restored_logo = str(self.saved.get("last_logo_path", "") or "")
+        if restored_logo and Path(restored_logo).is_file():
+            self._load_logo_from_path(Path(restored_logo), show_errors=False)
+
+        rcount = int(res.get("restored_count", 0))
+        LoggModule.logg.resolve_error("BACKUP_RESTORE")
+        LoggModule.logg.log_app(
+            f"Lokal backup återställd ur {Path(chosen).name} ({rcount} filer)",
+            kategori="BACKUP",
+        )
+        QMessageBox.information(
+            self,
+            "Lokal backup återställd",
+            f"✓ Återställde {rcount} filer från {Path(chosen).name}.\n\n"
+            "Inställningar, profiler och logotyper är inlästa.",
+        )
 
     def _draw_index_labels(self, c, texts: List[str]) -> None:
         from reportlab.lib import colors as rl_colors

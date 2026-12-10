@@ -323,6 +323,17 @@ ICON_SVGS: Dict[str, str] = {
         f'fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2" stroke-linejoin="round"/>\n'
         f'  <path d="M12 8.4V15.2M8.6 11.8H15.4" stroke="{ACCENT}" stroke-width="2.6" stroke-linecap="round"/>'
     ),
+    "backup_zip": _svg(
+        f'  <rect x="3.5" y="4" width="17" height="16.5" rx="2.8" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <path d="M11 4V11.5H14V4" fill="{ACCENT}"/>\n'
+        f'  <path d="M12.5 5.5H13.5M11.5 7.5H12.5M12.5 9.5H13.5" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>\n'
+        f'  <path d="M9.2 14.5L12 17.3L14.8 14.5M12 12.2V17" stroke="{PRIMARY}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
+    "restore_zip": _svg(
+        f'  <rect x="3.5" y="4" width="17" height="16.5" rx="2.8" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <path d="M11 4V10.5H14V4" fill="{ACCENT}"/>\n'
+        f'  <path d="M9.2 15.5L12 12.7L14.8 15.5M12 18V13" stroke="{PRIMARY}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
 }
 
 # Mappning från kanonisk svensk UI-text → ikonnamn
@@ -352,6 +363,8 @@ TEXT_TO_ICON: Dict[str, str] = {
     "⬇️ Sök uppdatering": "update_download",
     "🩺 Självläkning & kontrollera filer": "shield_heal",
     "📋 Skapa diagnostikrapport": "diagnostics",
+    "📦 Säkerhetskopiera lokal data (ZIP)": "backup_zip",
+    "📥 Återställ lokal backup (ZIP)…": "restore_zip",
     "💖 Stöd / Donera": "heart_support",
     "💾 Exportera": "save_export",
     "🔄 Uppdatera": "refresh",
@@ -379,7 +392,7 @@ TEXT_TO_ICON: Dict[str, str] = {
 }
 
 _LEADING_EMOJI_RE = re.compile(
-    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨🩺↻☕]\uFE0F?\s*)+"
+    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨🩺↻☕📦📥]\uFE0F?\s*)+"
 )
 
 _ICON_PNG_CACHE: Dict[Tuple[str, int, str], bytes] = {}

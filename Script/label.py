@@ -843,6 +843,173 @@ def _draw_barcode_band(
     )
 
 
+# ──────────────────────────────────────────────────────────
+# DUBBELSIDIG RYGGLAPP — BAKSIDA / INSIDA (Batch #5, #2)
+# ──────────────────────────────────────────────────────────
+
+def mirror_x_for_duplex(
+    x_front: float, label_width: float, page_width: float = A4[0]
+) -> float:
+    """Beräknar speglad X-koordinat på A4-baksidan vid dubbelsidig utskrift.
+
+    Vid standard dubbelsidig utskrift (vänd längs långsidan) hamnar en
+    etikett vid ``[x_front, x_front + label_width]`` på framsidan exakt vid
+    ``[page_width - x_front - label_width, page_width - x_front]`` på baksidan.
+    """
+    return float(page_width) - float(x_front) - float(label_width)
+
+
+def _wrap_backside_items(
+    canvas: Canvas,
+    items: List[str],
+    font_name: str,
+    font_size: float,
+    max_width: float,
+) -> List[str]:
+    """Radbryter enskilda innehållsposter så ingen rad sticker utanför bredden."""
+    wrapped: List[str] = []
+    for raw in items:
+        words = raw.split()
+        if not words:
+            continue
+        current = words[0]
+        for word in words[1:]:
+            trial = f"{current} {word}"
+            if canvas.stringWidth(trial, font_name, font_size) <= max_width:
+                current = trial
+            else:
+                wrapped.append(current)
+                current = f"  {word}"
+        wrapped.append(current)
+    return wrapped
+
+
+def draw_label_backside(
+    canvas: Canvas,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    front_text: str,
+    back_text: str = "",
+    *,
+    base_font_name: Optional[str] = None,
+    corner_marks: bool = False,
+    heading_label: str = "INNEHÅLL",
+) -> None:
+    """Ritar baksidan (insidan i plastfickan) för en dubbelsidig rygglapp.
+
+    • Visar pärmens huvudrubrik överst + accentlinje.
+    • Om *back_text* innehåller rader ritas en tydlig innehållslista som
+      skalas automatiskt så att allt ryms skarpt innanför marginalen.
+    • Om *back_text* är tom ritas prydliga skrivlinjer för handskrivna
+      anteckningar på insidan av pärmfickan.
+    """
+    canvas.saveState()
+    canvas.translate(x, y)
+
+    if corner_marks:
+        _draw_corner_marks(canvas, width, height)
+
+    font_bold = resolve_font_name(base_font_name or get_bold_font())
+    pad_x = max(3.2 * mm, width * 0.07)
+    pad_top = 3.2 * mm
+    pad_bottom = 3.2 * mm
+    inner_w = max(12.0, width - 2.0 * pad_x)
+
+    # 1. Övre rubrik (pärmens namn + "INNEHÅLL") + accentlinje
+    primary_title = next(
+        (ln.strip() for ln in (front_text or "").splitlines() if ln.strip()),
+        heading_label,
+    )
+    tag_size = 5.4
+    canvas.setFillColor(colors.HexColor("#F6A03C"))
+    canvas.setFont(font_bold, tag_size)
+    canvas.drawString(pad_x, height - pad_top - tag_size, heading_label)
+
+    title_size = 7.4
+    while (
+        title_size > 5.2
+        and canvas.stringWidth(primary_title, font_bold, title_size) > inner_w
+    ):
+        title_size -= 0.4
+    title_y = height - pad_top - tag_size - title_size - 2.2
+    canvas.setFillColor(colors.HexColor("#1E3A5F"))
+    canvas.setFont(font_bold, title_size)
+    # Trimma om extremt lång engångssträng utan mellanslag
+    shown_title = primary_title
+    while (
+        len(shown_title) > 4
+        and canvas.stringWidth(shown_title, font_bold, title_size) > inner_w
+    ):
+        shown_title = shown_title[:-2].rstrip() + "…"
+    canvas.drawString(pad_x, title_y, shown_title)
+
+    divider_y = title_y - 3.5
+    canvas.setStrokeColor(colors.HexColor("#F6A03C"))
+    canvas.setLineWidth(1.0)
+    canvas.line(pad_x, divider_y, pad_x + min(inner_w, 16 * mm), divider_y)
+    canvas.setStrokeColor(colors.HexColor("#CBD5E1"))
+    canvas.setLineWidth(0.5)
+    canvas.line(pad_x + min(inner_w, 16 * mm), divider_y, width - pad_x, divider_y)
+
+    body_top = divider_y - 4.5
+    body_bottom = pad_bottom
+    avail_h = max(10.0, body_top - body_bottom)
+
+    raw_items = [
+        ln.strip() for ln in (back_text or "").splitlines() if ln.strip()
+    ]
+
+    # 2A. Tomt baksidesfält → prydliga skrivlinjer för handskrift
+    if not raw_items:
+        line_count = max(4, min(7, int(avail_h // (6.2 * mm))))
+        step = avail_h / float(line_count)
+        canvas.setStrokeColor(colors.HexColor("#CBD5E1"))
+        canvas.setLineWidth(0.55)
+        for idx in range(line_count):
+            ly = body_top - (idx + 0.85) * step
+            if ly >= body_bottom:
+                canvas.line(pad_x, ly, width - pad_x, ly)
+        canvas.restoreState()
+        return
+
+    # 2B. Innehållsrader (med punkt om raden ej redan är numrerad/punktad)
+    formatted_items: List[str] = []
+    for item in raw_items:
+        if item[:2].lstrip().startswith(("-", "•", "*")) or (
+            len(item) >= 2 and item[0].isdigit() and item[1] in (".", ")")
+        ):
+            formatted_items.append(item)
+        else:
+            formatted_items.append(f"• {item}")
+
+    chosen_size = 8.5
+    wrapped_lines = formatted_items
+    for candidate in (9.0, 8.4, 7.8, 7.2, 6.6, 6.0, 5.5, 5.0):
+        chosen_size = candidate
+        wrapped_lines = _wrap_backside_items(
+            canvas, formatted_items, font_bold, candidate, inner_w
+        )
+        if len(wrapped_lines) * (candidate * 1.28) <= avail_h:
+            break
+
+    line_h = chosen_size * 1.26
+    max_visible = max(1, int(avail_h // line_h))
+    visible_lines = wrapped_lines[:max_visible]
+    if len(wrapped_lines) > max_visible and visible_lines:
+        visible_lines[-1] = visible_lines[-1][: max(1, len(visible_lines[-1]) - 1)] + "…"
+
+    canvas.setFillColor(colors.HexColor("#1E3A5F"))
+    canvas.setFont(font_bold, chosen_size)
+    cursor_y = body_top - chosen_size
+    for line in visible_lines:
+        canvas.drawString(pad_x, cursor_y, line)
+        cursor_y -= line_h
+
+    canvas.restoreState()
+
+
 __all__ = [
     "set_logo_error_sink",
     "get_copyright_year",
@@ -864,6 +1031,8 @@ __all__ = [
     "load_and_resize_logo",
     "draw_logo_on_page",
     "draw_single_label",
+    "draw_label_backside",
+    "mirror_x_for_duplex",
     "corner_mark_lines",
     "compute_centered_logo_position",
     "MarginSettings",

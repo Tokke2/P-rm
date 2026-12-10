@@ -147,8 +147,8 @@ Helt nya förslag — inget återbrukat från 25-listan eller batch #1–#4:
 | # | Förslag | Beskrivning |
 |---|---------|-------------|
 | 1 | Brutet räkenskapsår i verifikat | Välj valfri startmånad (t.ex. maj–april eller sep–aug) för bolag med brutet räkenskapsår. |
-| 2 | Dubbelsidig rygglapp (fram- & insida) | Valfri baksida på pärmetiketten med innehållslista som syns genom plastfickans insida. |
-| 3 | Lokal säkerhetskopiering i ett klick (ZIP) | Exportera/återställ alla lokala inställningar, profiler och logotyper som ett lokalt `.zip`-paket inför datorbyte. |
+| 2 | **BYGGD (v1.19.0):** Dubbelsidig rygglapp (fram- & insida) | Valfri baksida på pärmetiketten med speglad X-position och innehållslista (eller skrivlinjer) som syns genom plastfickans insida. |
+| 3 | **BYGGD (v1.19.0):** Lokal säkerhetskopiering i ett klick (ZIP) | Exportera/återställ alla lokala inställningar, profiler och logotyper som ett verifierat `.zip`-paket inför datorbyte (`Script/lokal_backup.py`). |
 | 4 | Automatisk versal-/titelformatering | Val per etikett att automatiskt formatera inmatad text som `VERSALER`, `Titelstil` eller trimmad text. |
 | 5 | Etikettark-läge (självhäftande pärmark) | Stöd för färdigstansade självhäftande pärmetikettark (utan egna klipplinjer) utöver vanligt A4. |
 | 6 | Ångra / Gör om för etikettlistan | Snabbhistorik som återställer senast raderade eller rensade etikettrader med ett klick. |
