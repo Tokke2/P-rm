@@ -179,19 +179,22 @@ class LayoutV112Tests(unittest.TestCase):
 
 
 class KopieraDagensLoggarTests(unittest.TestCase):
-    """v1.19.3: kopiera ENDAST dagens loggar — och ALLA dagens loggar."""
+    """v1.19.4: kopiera alla kvarvarande ej åtgärdade fel + alla dagens loggar (endast idag)."""
 
-    def test_copies_only_todays_logs_and_all_of_todays_logs(self) -> None:
+    def test_copies_all_unresolved_errors_and_only_all_of_todays_logs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             mgr = loggar.LogManager(Path(td) / "Loggar")
             today = datetime.now().strftime("%Y-%m-%d")
             yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
 
-            # Dagens händelser + dagens fel
+            # Dagens händelser + fel som åtgärdas vs fel som kvarstår
             mgr.log_app("App startad idag", kategori="START")
             mgr.log_app("Varning idag vid utskrift", nivå="VARNING", kategori="UTSKRIFT")
             mgr.log_error("PDF_CREATE", "Kunde inte skriva till låst fil idag")
-            # Extra rad från idag som bara ligger i app_log.jsonl → ska också med!
+            mgr.log_error("FIXED_ERR", "Tillfälligt fel som sedan åtgärdades")
+            mgr.resolve_error("FIXED_ERR")
+
+            # Extra rad från idag i app_log.jsonl → ska med!
             app_rows = mgr._read(mgr.app_path)
             app_rows.append({
                 "ts": f"{today} 23:59:01",
@@ -199,7 +202,7 @@ class KopieraDagensLoggarTests(unittest.TestCase):
                 "kategori": "EXTRA",
                 "meddelande": "Extra rad i live-applogg idag",
             })
-            # Gårdagens rad i app_log.jsonl → får EJ komma med!
+            # Gårdagens rad i app_log.jsonl → får EJ med!
             app_rows.insert(0, {
                 "ts": f"{yesterday} 21:00:00",
                 "nivå": "INFO",
@@ -208,50 +211,59 @@ class KopieraDagensLoggarTests(unittest.TestCase):
             })
             mgr._write(mgr.app_path, app_rows)
 
-            # Gårdagens daglogg + gårdagens arkiv + gammalt fel i fel_log.jsonl → EJ med!
+            # Gårdagens daglogg + gårdagens arkiv → får EJ med!
             mgr._write(
                 mgr.day_file_path(yesterday),
                 [{"ts": f"{yesterday} 14:00:00", "nivå": "INFO", "meddelande": "GARDAGENS_DAGLOGG_SKA_EJ_MED"}],
             )
             mgr._write(
                 mgr.arkiv_dir / f"fel_log_{yesterday}.jsonl",
-                [{"ts": f"{yesterday} 22:10:00", "nivå": "FEL", "kod": "OLD_ERR", "meddelande": "ARKIVFEL_SKA_EJ_MED"}],
+                [{"ts": f"{yesterday} 22:10:00", "nivå": "FEL", "kod": "OLD_ARCH", "meddelande": "ARKIVFEL_SKA_EJ_MED"}],
             )
+
+            # Kvarvarande ej åtgärdat fel i fel_log.jsonl från igår → SKA MED!
             fel_rows = mgr._read(mgr.fel_path)
             fel_rows.append({
                 "ts": f"{yesterday} 10:00:00",
                 "nivå": "FEL",
-                "kod": "YESTERDAY_ERR",
+                "kod": "UNRESOLVED_FROM_YESTERDAY",
                 "antal": 2,
-                "meddelande": "GAMMALT_FEL_FRAN_IGAR_SKA_EJ_MED",
+                "meddelande": "Kvarvarande ej åtgärdat fel sedan igår",
             })
             mgr._write(mgr.fel_path, fel_rows)
 
-            txt = mgr.format_todays_logs_text(app_version="1.19.3")
-            self.assertIn(f"DAGENS LOGGAR ({today})", txt)
-            self.assertIn("v1.19.3", txt)
-            # Alla dagens poster är med:
-            self.assertIn("App startad idag", txt)
-            self.assertIn("Varning idag vid utskrift", txt)
-            self.assertIn("[PDF_CREATE]", txt)
-            self.assertIn("Kunde inte skriva till låst fil idag", txt)
-            self.assertIn("Extra rad i live-applogg idag", txt)
-            # Noll dubbletter av samma händelse i logglistan:
-            self.assertEqual(txt.count("App startad idag"), 1)
-            # INGET från igår eller arkiv får finnas med:
+            txt = mgr.format_todays_logs_text(app_version="1.19.4")
+            self.assertIn("KVARVARANDE EJ ÅTGÄRDADE FEL", txt)
+            self.assertIn("v1.19.4", txt)
+
+            # 1) Båda kvarvarande ej åtgärdade fel är med, men åtgärdat fel är borta ur fellogg-sektionen:
+            fel_section = txt.split("=== 2. ALLA DAGENS LOGGRADER")[0]
+            self.assertIn("[PDF_CREATE]", fel_section)
+            self.assertIn("[UNRESOLVED_FROM_YESTERDAY]", fel_section)
+            self.assertIn("Kvarvarande ej åtgärdat fel sedan igår", fel_section)
+            self.assertNotIn("[FIXED_ERR]", fel_section)
+
+            # 2) Alla dagens loggrader är med (inkl. den som loggades innan FIXED_ERR åtgärdades):
+            day_section = txt.split("=== 2. ALLA DAGENS LOGGRADER")[1]
+            self.assertIn("App startad idag", day_section)
+            self.assertIn("Varning idag vid utskrift", day_section)
+            self.assertIn("Extra rad i live-applogg idag", day_section)
+            self.assertEqual(day_section.count("App startad idag"), 1)
+
+            # 3) INGA gårdagsloggar eller arkivfiler får finnas med:
             self.assertNotIn("GARDAGENS_APPLOGG_SKA_EJ_MED", txt)
             self.assertNotIn("GARDAGENS_DAGLOGG_SKA_EJ_MED", txt)
             self.assertNotIn("ARKIVFEL_SKA_EJ_MED", txt)
-            self.assertNotIn("GAMMALT_FEL_FRAN_IGAR_SKA_EJ_MED", txt)
             self.assertNotIn("ARKIVERADE LOGGAR", txt)
 
-            # Även bakåtkompatibel wrapper ignorerar äldre dag/filter och ger alla dagens:
+            # Även bakåtkompatibel wrapper ignorerar äldre dag/filter:
             txt_alias = mgr.format_all_logs_text(
                 selected_day=yesterday,
-                app_version="1.19.3",
+                app_version="1.19.4",
                 filter_level="FEL",
                 search_query="inget_som_matchar",
             )
+            self.assertIn("[UNRESOLVED_FROM_YESTERDAY]", txt_alias)
             self.assertIn("App startad idag", txt_alias)
             self.assertNotIn("GARDAGENS_DAGLOGG_SKA_EJ_MED", txt_alias)
 

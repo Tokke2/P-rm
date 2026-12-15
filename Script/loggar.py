@@ -349,15 +349,15 @@ class LogManager:
         app_version: str = "",
         redact_paths: bool = True,
     ) -> str:
-        """Samlar ALLA dagens loggar — och ENDAST dagens loggar — som text.
-
-        Innehåller:
+        """Samlar kopieringsklar felsökningstext med:
           1. Huvud med datum, tidpunkt, appversion och Python/OS
-          2. Dagens aktiva fel ur felloggen (fel_log.jsonl med dagens datum)
-          3. Samtliga loggrader från idag (dagar/<idag>.jsonl sammanslagen
-             utan dubletter med dagens rader i app_log.jsonl), helt ofiltrerat
+          2. ALLA kvarvarande ej åtgärdade fel ur felloggen (fel_log.jsonl,
+             oavsett vilket datum felet först registrerades — åtgärdade fel
+             är redan borttagna ur felloggen)
+          3. ALLA dagens loggrader — och ENDAST dagens loggar — sammanslagna
+             utan dubletter ur dagar/<idag>.jsonl och dagens rader i
+             app_log.jsonl (helt ofiltrerat; inga äldre dagloggar eller arkiv)
 
-        Inga gårdagsloggar, äldre dagloggar eller arkivfiler tas med.
         När *redact_paths* är True (standard) saneras användarsökvägar
         (C:\\Users\\…, /home/…) automatiskt inför felsökning.
         """
@@ -368,10 +368,7 @@ class LogManager:
             now_str = _now_stamp()
             target_day = (today or now_str[:10]).strip()[:10]
 
-            todays_active_errors = [
-                entry for entry in self._read(self.fel_path)
-                if _date_of(str(entry.get("ts", ""))) == target_day
-            ]
+            unresolved_errors = list(self._read(self.fel_path))
 
             raw_day_entries = [
                 entry for entry in self._read(self.day_file_path(target_day))
@@ -399,20 +396,20 @@ class LogManager:
 
         ver_label = f"v{app_version.lstrip('v')}" if app_version else "okänd"
         lines: List[str] = [
-            f"=== PÄRMETIKETT GENERATOR — DAGENS LOGGAR ({target_day}) ===",
-            f"Kopierad: {now_str}  |  Endast dagens loggar ({target_day})",
+            f"=== PÄRMETIKETT GENERATOR — DAGENS LOGGAR & KVARVARANDE FEL ({target_day}) ===",
+            f"Kopierad: {now_str}  |  Alla kvarvarande ej åtgärdade fel + alla dagens loggar ({target_day})",
             f"Version: {ver_label}  |  Python: {_sys.version.split()[0]} "
             f"({platform.system()} {platform.release()})",
-            f"Översikt idag ({target_day}): "
-            f"{len(todays_active_errors)} aktiva fel idag · "
-            f"{len(merged_today)} loggrader totalt idag",
+            f"Översikt: "
+            f"{len(unresolved_errors)} kvarvarande ej åtgärdade fel · "
+            f"{len(merged_today)} loggrader idag ({target_day})",
             "=" * 64,
             "",
-            f"=== 1. DAGENS AKTIVA FEL ({target_day}) "
-            f"— {len(todays_active_errors)} st ===",
+            f"=== 1. KVARVARANDE EJ ÅTGÄRDADE FEL (felloggen) "
+            f"— {len(unresolved_errors)} st ===",
         ]
-        if todays_active_errors:
-            for item in todays_active_errors:
+        if unresolved_errors:
+            for item in unresolved_errors:
                 ts = str(item.get("ts", ""))
                 kod = str(item.get("kod", "?"))
                 niv = str(item.get("nivå", "FEL"))
@@ -420,7 +417,7 @@ class LogManager:
                 msg = str(item.get("meddelande", ""))
                 lines.append(f"{ts}  [{niv}] [{kod}] (×{antal})  {msg}")
         else:
-            lines.append("Inga aktiva fel idag.")
+            lines.append("Inga kvarvarande ej åtgärdade fel.")
 
         lines.extend([
             "",

@@ -5,10 +5,21 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.38 — Sammanslagen & uppdaterad
+  Specifikation v7.39 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.39 — ÄNDRINGAR (2026-12-04, v1.19.4 — Alla kvarvarande ej åtgärdade fel + alla dagens loggar)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARPRECISERING: "endast dagens loggar, alla kvarvarande ej åtgärdade
+    fel alla dagens":
+    - Script/loggar.py: format_todays_logs_text() tar nu med:
+      1) ALLA kvarvarande ej åtgärdade fel i felloggen (fel_log.jsonl i sin
+         helhet, även om ett olöst fel registrerades tidigare dag; åtgärdade
+         fel är redan borttagna ur felloggen), samt
+      2) ALLA dagens loggrader — och ENDAST dagens loggar (dagar/<idag>.jsonl +
+         dagens rader i app_log.jsonl utan dubbletter, noll arkiv/gårdagsloggar).
+-->
   v7.38 — ÄNDRINGAR (2026-12-04, v1.19.3 — Kopiera endast & alla dagens loggar)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARPRECISERING: "knapp i appen/adminpanelen för att kopiera all text i

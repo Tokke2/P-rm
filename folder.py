@@ -628,7 +628,7 @@ NYA FUNKTIONER:
 
 LOGGAR (§8):
   • '📋 Kopiera dagens loggar' (Ctrl+Shift+C) på Loggar, Inställningar & Hjälp
-    kopierar ALLA dagens loggar (endast idag) direkt till urklipp för felsökning
+    kopierar alla kvarvarande ej åtgärdade fel + alla dagens loggar (endast idag)
   • Fellogg = alla AKTIVA fel; åtgärdade försvinner automatiskt
   • Manuell rensning (valda/alla) på Loggar-fliken
   • Gårdagens poster arkiveras; arkivet rensas efter 7 dagar
@@ -1694,8 +1694,8 @@ class MainWindow(QMainWindow):
         backup_row.addWidget(restore_btn)
         copy_logs_admin_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_admin_btn.setToolTip(
-            "Kopierar ALLA dagens loggar (endast idag — dagens aktiva fel "
-            "och samtliga loggrader från idag) till urklipp (Ctrl+Shift+C)."
+            "Kopierar alla kvarvarande ej åtgärdade fel samt alla dagens "
+            "loggar (endast idag) till urklipp (Ctrl+Shift+C)."
         )
         copy_logs_admin_btn.clicked.connect(self.copy_all_logs_clicked)
         backup_row.addWidget(copy_logs_admin_btn)
@@ -1787,8 +1787,8 @@ class MainWindow(QMainWindow):
         diag_row.addWidget(diag_btn)
         copy_logs_help_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_help_btn.setToolTip(
-            "Kopierar ALLA dagens loggar (endast idag) direkt till urklipp "
-            "(Ctrl+Shift+C) för snabb felsökning."
+            "Kopierar alla kvarvarande ej åtgärdade fel + alla dagens loggar "
+            "(endast idag) till urklipp (Ctrl+Shift+C)."
         )
         copy_logs_help_btn.clicked.connect(self.copy_all_logs_clicked)
         diag_row.addWidget(copy_logs_help_btn)
@@ -1908,8 +1908,8 @@ class MainWindow(QMainWindow):
         copy_logs_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_btn.setObjectName("accent")
         copy_logs_btn.setToolTip(
-            "Kopierar ALLA dagens loggar (endast idag — helt ofiltrerat) "
-            "direkt till urklipp (Ctrl+Shift+C) för snabb felsökning."
+            "Kopierar alla kvarvarande ej åtgärdade fel + alla dagens loggar "
+            "(endast idag, helt ofiltrerat) till urklipp (Ctrl+Shift+C)."
         )
         copy_logs_btn.clicked.connect(self.copy_all_logs_clicked)
         dag_row.addWidget(copy_logs_btn)
@@ -1981,7 +1981,7 @@ class MainWindow(QMainWindow):
         buttons.addStretch(1)
         copy_fel_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_fel_btn.setToolTip(
-            "Kopierar dagens aktiva fel och alla dagens loggrader till urklipp."
+            "Kopierar alla kvarvarande ej åtgärdade fel och alla dagens loggrader till urklipp."
         )
         copy_fel_btn.clicked.connect(self.copy_all_logs_clicked)
         buttons.addWidget(copy_fel_btn)
@@ -3267,9 +3267,9 @@ class MainWindow(QMainWindow):
         QMessageBox.information(
             self,
             "Dagens loggar kopierade",
-            f"✓ Alla dagens loggar ({today_str}) är kopierade ({line_count} rader).\n\n"
-            "Endast dagens loggar togs med — komplett med alla dagens fel "
-            "och loggrader.\n"
+            f"✓ Kopierat till urklipp ({line_count} rader).\n\n"
+            f"• Alla kvarvarande ej åtgärdade fel (ur felloggen)\n"
+            f"• Alla dagens loggar ({today_str}, endast idag)\n\n"
             "Klistra in direkt med Ctrl+V vid felsökning\n"
             "(känsliga hemkataloger är automatiskt maskerade).",
         )
