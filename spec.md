@@ -5,10 +5,37 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.36 — Sammanslagen & uppdaterad
+  Specifikation v7.37 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.37 — ÄNDRINGAR (2026-12-04, v1.19.2 — 100 % säker omstart vid uppdatering & autostart)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARBEGÄRAN: "säkerhetsställ 100 % fungerande automatisk omstart vid
+    updatering + 100% fungerande autostart":
+    - 100 % säker automatisk omstart efter uppdatering:
+      * Script/autostart.py: build_restart_popen_kwargs() + restart_application()
+        startar ny process med pythonw.exe, fristående processflaggor
+        (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW på
+        Windows, start_new_session=True på POSIX), stängda filhandtag samt
+        automatisk 3-stegs-fallback (pythonw -> pyw -3 -> Starta_Parmetikett.vbs).
+      * folder.py: _is_restarting hindrar closeEvent (minimize_to_tray) från att
+        blockera nedstängning; tray.hide() tar bort spök-ikon; --restarted-visible
+        öppnar fönstret synligt vid manuell uppdatering trots start_minimized=True
+        (medan tyst 00:00-uppdatering i tray förblir minimerad).
+      * Starta_Parmetikett.vbs & Uppdaterare.vbs: 4-stegs Python-uppslagning
+        (.venv -> pythonw/python -> pyw -3 / py -3 -> %LOCALAPPDATA%\Programs\Python)
+        så omstart fungerar även utan Python i PATH.
+    - 100 % fungerande autostart vid inloggning:
+      * Script/autostart.py: read-back-verifiering av HKCU\…\Run, automatisk
+        fallback till Windows Startup-mapp (%APPDATA%\…\Startup\ParmetikettGenerator.vbs)
+        om registret blockeras av GPO/Defender, filtrering av 0-byte
+        WindowsApps-stubbar, dubblettrensning samt verify_and_heal_autostart().
+      * Bakåtkompatibel nyckel (§4): settings_store.DEFAULT_SETTINGS["autostart_enabled"] = False
+        + automatisk självläkning i sjalvlakning.heal_autostart_if_moved() och
+        korrekt UI-rollback om autostart ej stöds på plattformen.
+    - Tester: 10 nya i tests/test_omstart.py & tests/test_autostart.py — 347 st totalt.
+-->
   v7.36 — ÄNDRINGAR (2026-12-04, v1.19.1 — Kopiera alla loggar i ett klick)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARBEGÄRAN: "knapp i appen/adminpanelen för att kopiera all text i

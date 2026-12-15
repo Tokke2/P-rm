@@ -8,12 +8,12 @@
 ' igen automatiskt (HÅRD regel: omstart efter alla uppdateringar).
 ' Misslyckas uppdateringen öppnas loggen i Notepad.
 '
-' OBS: alla strängliteraler är medvetet rena ASCII — wscript läser
-' .vbs som ANSI, och åäö i texter blir då brutna tecken.
+' OBS: alla kodrader är medvetet rena ASCII — wscript läser .vbs som ANSI.
 
 Option Explicit
 Dim sh, fso, katalog, updaterare, loggDir, loggFil, pyCmd, cmd, exitKod
 Dim kandidater, loggText, meddelande, ts
+Dim venvPy1, venvPy2, venvPyw1, venvPyw2, localPyRoot, subDir, startad
 
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
@@ -30,16 +30,46 @@ loggDir = katalog & "\Loggar"
 If Not fso.FolderExists(loggDir) Then fso.CreateFolder(loggDir)
 loggFil = loggDir & "\vbs_updaterare.log"
 
-' Hitta Python: testar "python" först, sedan "py -3" (launcher utan PATH).
-' MS Store-stubben ("Python was not found") ger kod 9009 -> nasta kandidat.
-kandidater = Array("python", "py -3")
 exitKod = 1
-For Each pyCmd In kandidater
-    cmd = "cmd.exe /c """"" & pyCmd & """ """ & updaterare & _
+
+' 1) Lokal virtualenv om den finns
+venvPy1 = katalog & "\.venv\Scripts\python.exe"
+venvPy2 = katalog & "\venv\Scripts\python.exe"
+If exitKod <> 0 And fso.FileExists(venvPy1) Then
+    cmd = "cmd.exe /c """"" & venvPy1 & """ """ & updaterare & _
           """ --heal > """ & loggFil & """ 2>&1"""
     exitKod = sh.Run(cmd, 0, True)
-    If exitKod = 0 Then Exit For
-Next
+End If
+If exitKod <> 0 And fso.FileExists(venvPy2) Then
+    cmd = "cmd.exe /c """"" & venvPy2 & """ """ & updaterare & _
+          """ --heal > """ & loggFil & """ 2>&1"""
+    exitKod = sh.Run(cmd, 0, True)
+End If
+
+' 2) Hitta Python via PATH eller Python Launcher (py -3).
+' MS Store-stubben ("Python was not found") ger kod 9009 -> nasta kandidat.
+If exitKod <> 0 Then
+    kandidater = Array("python", "py -3")
+    For Each pyCmd In kandidater
+        cmd = "cmd.exe /c """"" & pyCmd & """ """ & updaterare & _
+              """ --heal > """ & loggFil & """ 2>&1"""
+        exitKod = sh.Run(cmd, 0, True)
+        If exitKod = 0 Then Exit For
+    Next
+End If
+
+' 3) Fallback till standardkatalogen %LOCALAPPDATA%\Programs\Python\Python*
+localPyRoot = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\Programs\Python"
+If exitKod <> 0 And fso.FolderExists(localPyRoot) Then
+    For Each subDir In fso.GetFolder(localPyRoot).SubFolders
+        If fso.FileExists(subDir.Path & "\python.exe") Then
+            cmd = "cmd.exe /c """"" & subDir.Path & "\python.exe"" """ & updaterare & _
+                  """ --heal > """ & loggFil & """ 2>&1"""
+            exitKod = sh.Run(cmd, 0, True)
+            If exitKod = 0 Then Exit For
+        End If
+    Next
+End If
 
 ' Läser loggen för diagnostik (ANSI — updateraren skriver med systemtecken).
 loggText = ""
@@ -50,8 +80,45 @@ If fso.FileExists(loggFil) Then
 End If
 
 If exitKod = 0 Then
-    ' Lyckad uppdatering — startar appen igen (pythonw, inget terminalfönster)
-    sh.Run "pythonw.exe """ & katalog & "\folder.py""", 0, False
+    ' Lyckad uppdatering — startar appen igen utan terminalfönster
+    ' med flerstegs-fallback (.venv -> pythonw -> pyw -3 -> Programs\Python)
+    startad = False
+    venvPyw1 = katalog & "\.venv\Scripts\pythonw.exe"
+    venvPyw2 = katalog & "\venv\Scripts\pythonw.exe"
+    On Error Resume Next
+    If fso.FileExists(venvPyw1) Then
+        Err.Clear
+        sh.Run """" & venvPyw1 & """ """ & katalog & "\folder.py"" --restarted-visible", 0, False
+        If Err.Number = 0 Then startad = True
+    End If
+    If Not startad And fso.FileExists(venvPyw2) Then
+        Err.Clear
+        sh.Run """" & venvPyw2 & """ """ & katalog & "\folder.py"" --restarted-visible", 0, False
+        If Err.Number = 0 Then startad = True
+    End If
+    If Not startad Then
+        Err.Clear
+        sh.Run "pythonw.exe """ & katalog & "\folder.py""", 0, False
+        If Err.Number = 0 Then startad = True
+    End If
+    If Not startad Then
+        Err.Clear
+        sh.Run "pyw.exe -3 """ & katalog & "\folder.py"" --restarted-visible", 0, False
+        If Err.Number = 0 Then startad = True
+    End If
+    If Not startad And fso.FolderExists(localPyRoot) Then
+        For Each subDir In fso.GetFolder(localPyRoot).SubFolders
+            If fso.FileExists(subDir.Path & "\pythonw.exe") Then
+                Err.Clear
+                sh.Run """" & subDir.Path & "\pythonw.exe"" """ & katalog & "\folder.py"" --restarted-visible", 0, False
+                If Err.Number = 0 Then
+                    startad = True
+                    Exit For
+                End If
+            End If
+        Next
+    End If
+    On Error GoTo 0
     MsgBox "Uppdatering klar!" & vbCrLf & vbCrLf & _
            "Appen startar nu. Logg: Loggar\vbs_updaterare.log", _
            64, "Uppdaterare"

@@ -385,19 +385,36 @@ def heal_brand_and_icons(app_root: Path = APP_ROOT) -> List[str]:
     return actions
 
 
-def heal_autostart_if_moved(app_root: Path = APP_ROOT) -> List[str]:
-    """Om autostart är påslagen i Windows-registret men pekar på en
-    gammal/flyttad sökväg uppdateras den automatiskt till aktuell mapp."""
+def heal_autostart_if_moved(
+    app_root: Path = APP_ROOT,
+    settings_path: Optional[Path] = None,
+) -> List[str]:
+    """Verifierar och självläker Windows-autostart vid appstart.
+
+    Åtgärdar flyttad programmapp, uppgraderad/borttagen Python-tolk,
+    dubblett i Autostart-mappen samt saknad registerpost om användaren
+    slagit på ``autostart_enabled`` i ``settings.json``.
+    """
     if not sys.platform.startswith("win"):
         return []
     try:
-        if not AutostartModule.is_autostart_enabled():
-            return []
-        current_cmd = AutostartModule.get_autostart_command() or ""
-        expected_script = str((Path(app_root) / "folder.py").resolve())
-        if expected_script.lower() not in current_cmd.lower():
-            if AutostartModule.enable_autostart(script_path=expected_script):
-                return ["uppdaterade Windows-autostart till aktuell programmapp"]
+        spath = Path(settings_path) if settings_path else (
+            Path(app_root) / "settings.json"
+        )
+        desired: Optional[bool] = None
+        if spath.is_file():
+            try:
+                loaded = SettingsModule.load_settings(spath)
+                if "autostart_enabled" in loaded:
+                    desired = bool(loaded.get("autostart_enabled"))
+            except Exception:
+                desired = None
+        res = AutostartModule.verify_and_heal_autostart(
+            app_root=Path(app_root),
+            desired_enabled=desired,
+        )
+        if res.get("healed") and res.get("reason"):
+            return [str(res["reason"])]
     except Exception:
         pass
     return []
@@ -459,7 +476,7 @@ def heal_startup(
 
     actions.extend(heal_settings_and_paths(root, settings_path=settings_path))
     actions.extend(heal_brand_and_icons(root))
-    actions.extend(heal_autostart_if_moved(root))
+    actions.extend(heal_autostart_if_moved(root, settings_path=settings_path))
 
     # Städa bort kvarglömda *.pdf.tmp i export/
     export_dir = root / "export"

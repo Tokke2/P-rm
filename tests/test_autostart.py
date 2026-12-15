@@ -253,5 +253,148 @@ class WinregApiRegressionTests(unittest.TestCase):
         self.assertIsNone(autostart.get_autostart_command(winreg_module=tom))
 
 
+class BulletproofAutostartV1192Tests(unittest.TestCase):
+    """v1.19.2: 100 % fungerande autostart — Startup-mapp-fallback,
+    read-back-verifiering, WindowsApps-stub-skydd & självläkning."""
+
+    def test_startup_folder_fallback_when_registry_blocked(self) -> None:
+        class BlockedWinreg(SimpleNamespace):
+            HKEY_CURRENT_USER = "HKCU"
+            KEY_SET_VALUE = "w"
+            KEY_READ = "r"
+            REG_SZ = "str"
+
+            def OpenKey(self, *_args):
+                raise PermissionError("GPO blockerar Run-nyckeln")
+
+        with tempfile.TemporaryDirectory() as td:
+            startup_dir = Path(td) / "Startup"
+            startup_dir.mkdir()
+            py_dir = Path(td) / "Py"
+            py_dir.mkdir()
+            pyw = py_dir / "pythonw.exe"
+            pyw.write_bytes(b"MZ_FAKE_EXE")
+            app_script = Path(td) / "App" / "folder.py"
+            app_script.parent.mkdir()
+            app_script.write_text("# app\n", encoding="utf-8")
+
+            blocked = BlockedWinreg()
+            self.assertTrue(
+                autostart.enable_autostart(
+                    script_path=str(app_script),
+                    python_exe=str(pyw),
+                    winreg_module=blocked,
+                    startup_dir=startup_dir,
+                )
+            )
+            vbs = startup_dir / autostart.STARTUP_VBS_NAME
+            self.assertTrue(vbs.is_file())
+            # Alla rader i .vbs-startaren är ren ASCII
+            vbs.read_text(encoding="ascii")
+            self.assertTrue(
+                autostart.is_autostart_enabled(
+                    winreg_module=blocked, startup_dir=startup_dir
+                )
+            )
+            cmd = autostart.get_autostart_command(
+                winreg_module=blocked, startup_dir=startup_dir
+            )
+            self.assertIn("folder.py", cmd or "")
+            self.assertTrue(
+                autostart.disable_autostart(
+                    winreg_module=blocked, startup_dir=startup_dir
+                )
+            )
+            self.assertFalse(vbs.exists())
+            self.assertFalse(
+                autostart.is_autostart_enabled(
+                    winreg_module=blocked, startup_dir=startup_dir
+                )
+            )
+
+    def test_registry_success_removes_startup_folder_duplicate(self) -> None:
+        fake = _FakeWinreg()
+        with tempfile.TemporaryDirectory() as td:
+            startup_dir = Path(td) / "Startup"
+            startup_dir.mkdir()
+            dup = startup_dir / autostart.STARTUP_VBS_NAME
+            dup.write_text("' gammal dubblett\r\n", encoding="ascii")
+
+            self.assertTrue(
+                autostart.enable_autostart(
+                    script_path="C:\\App\\folder.py",
+                    python_exe="C:\\Py\\pythonw.exe",
+                    winreg_module=fake,
+                    startup_dir=startup_dir,
+                )
+            )
+            self.assertFalse(dup.exists(), "Dubblett i Startup-mappen ska rensas")
+
+    def test_resolve_pythonw_ignores_windowsapps_zero_byte_stub(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            stub_dir = Path(td) / "Microsoft" / "WindowsApps"
+            stub_dir.mkdir(parents=True)
+            stub_py = stub_dir / "python.exe"
+            stub_pyw = stub_dir / "pythonw.exe"
+            stub_py.write_bytes(b"")  # 0-byte stub
+            stub_pyw.write_bytes(b"")  # 0-byte stub
+            self.assertTrue(autostart._is_windowsapps_stub(stub_pyw))
+            # Får inte välja en 0-byte pythonw-stub bredvid python.exe
+            resolved = autostart.resolve_pythonw(str(stub_py))
+            self.assertNotEqual(resolved, str(stub_pyw))
+
+    def test_verify_and_heal_autostart_repairs_deleted_python_and_moved_app(self) -> None:
+        fake = _FakeWinreg()
+        with tempfile.TemporaryDirectory() as td:
+            app_root = Path(td) / "NyMapp"
+            app_root.mkdir()
+            (app_root / "folder.py").write_text("# app\n", encoding="utf-8")
+            live_py_dir = Path(td) / "Python312"
+            live_py_dir.mkdir()
+            live_pyw = live_py_dir / "pythonw.exe"
+            live_pyw.write_bytes(b"MZ_REAL_PYW")
+
+            # 1) Registret pekar på raderad Python311 + gammal mapp → läks!
+            fake.store[autostart.APP_VALUE_NAME] = (
+                f'"{Path(td) / "Python311" / "pythonw.exe"}" '
+                f'"{Path(td) / "GammalMapp" / "folder.py"}"'
+            )
+            res1 = autostart.verify_and_heal_autostart(
+                app_root,
+                python_exe=str(live_pyw),
+                winreg_module=fake,
+            )
+            self.assertTrue(res1["ok"])
+            self.assertTrue(res1["healed"])
+            self.assertTrue(
+                autostart.is_command_healthy(
+                    res1["command"],
+                    expected_script=str((app_root / "folder.py").resolve()),
+                )
+            )
+
+            # 2) Registret rensat vid Windows-uppdatering men desired_enabled=True → läks!
+            fake.store.clear()
+            res2 = autostart.verify_and_heal_autostart(
+                app_root,
+                desired_enabled=True,
+                python_exe=str(live_pyw),
+                winreg_module=fake,
+            )
+            self.assertTrue(res2["ok"])
+            self.assertTrue(res2["enabled"])
+            self.assertTrue(res2["healed"])
+
+    def test_settings_and_gui_persist_and_rollback_autostart(self) -> None:
+        from Script import settings_store
+
+        self.assertIn("autostart_enabled", settings_store.DEFAULT_SETTINGS)
+        qt_src = (
+            Path(__file__).resolve().parent.parent / "folder.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"autostart_enabled": self.autostart_checkbox.isChecked()', qt_src)
+        self.assertIn("self.autostart_checkbox.setChecked(False)", qt_src)
+
+
 if __name__ == "__main__":
     unittest.main()

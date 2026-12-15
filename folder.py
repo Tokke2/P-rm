@@ -871,6 +871,7 @@ class MainWindow(QMainWindow):
         self._auto_upd_queue: "queue.Queue[dict]" = queue.Queue()
         self.tray = None                    # QSystemTrayIcon (om tillgänglig)
         self._tray_notice_shown = False
+        self._is_restarting = False
         global CURRENT_LANGUAGE
         CURRENT_LANGUAGE = str(self.saved.get("gui_language", "sv")) or "sv"
 
@@ -2147,6 +2148,7 @@ class MainWindow(QMainWindow):
             "corner_marks": self.corner_marks_check.isChecked(),
             "logo_contrast": self.logo_contrast_check.isChecked(),
             "auto_update_daily": self.auto_update_checkbox.isChecked(),
+            "autostart_enabled": self.autostart_checkbox.isChecked(),
             "minimize_to_tray": self.tray_checkbox.isChecked(),
             "separate_row_pdfs": self.separate_rows_check.isChecked(),
             "duplex_backside": self.duplex_check.isChecked(),
@@ -2169,9 +2171,12 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt-API)
         self.on_logo_top_changed(save=False)
         self.save_settings()
-        # #1: stäng = minimera till tray om kryssrutan är på
+        # #1: stäng = minimera till tray om kryssrutan är på — MEN aldrig
+        # under automatisk omstart (_is_restarting), då måste gamla
+        # instansen alltid avslutas helt.
         if (
-            getattr(self, "tray_checkbox", None) is not None
+            not getattr(self, "_is_restarting", False)
+            and getattr(self, "tray_checkbox", None) is not None
             and self.tray_checkbox.isChecked()
             and self.tray is not None
         ):
@@ -3552,27 +3557,48 @@ class MainWindow(QMainWindow):
                 f"Se Loggar-fliken för detaljer.",
             )
 
-    def _restart_app(self) -> None:
+    def _restart_app(self, *, keep_visible: Optional[bool] = None) -> None:
         """Startar om appen (efter lyckad uppdatering) — HÅRD regel:
         automatisk omstart och start efter alla uppdateringar.
 
-        subprocess.Popen startar en FÄRSK instans (pythonw = ingen
-        konsol, alla argument ärvs inte — ren start) och QApplication.
-        quit() stänger den gamla rent: tray-ikonen försvinner snyggt
-        och settings är redan sparade.
+        Använder AutostartModule.restart_application med fristående
+        processflaggor (pythonw, ingen konsol, inga ärvda handtag) och
+        3-stegs-fallback på Windows. Om fönstret var synligt skickas
+        --restarted-visible så den nya instansen öppnas synligt även när
+        start_minimized=True; vid tyst 00:00-uppdatering i tray förblir
+        den nya instansen i tray.
         """
+        was_visible = (
+            bool(self.isVisible())
+            if keep_visible is None else bool(keep_visible)
+        )
         self.save_settings()
         LoggModule.logg.log_app(
             "Omstart efter uppdatering", kategori="UPPDATERING"
         )
-        script = str(Path(__file__).resolve())
-        try:
-            subprocess.Popen(
-                [sys.executable, script],
-                cwd=str(Path(__file__).resolve().parent),
+        script = Path(__file__).resolve()
+        extra_args = ["--restarted-visible"] if was_visible else []
+        self._is_restarting = True
+        res = AutostartModule.restart_application(
+            script,
+            extra_args=extra_args,
+            popen_fn=lambda cmd, **kw: subprocess.Popen(cmd, **kw),
+        )
+        if not res.get("ok"):
+            self._is_restarting = False
+            err_msg = str(res.get("fel") or "Kunde inte starta ny appinstans.")
+            LoggModule.logg.log_error("RESTART", err_msg)
+            QMessageBox.warning(
+                self,
+                "Omstart krävde manuell åtgärd",
+                f"Uppdateringen är installerad men omstarten misslyckades:\n"
+                f"{err_msg}\n\nStarta om appen manuellt.",
             )
-        except Exception as exc:
-            LoggModule.logg.log_error("RESTART", str(exc))
+            return
+        LoggModule.logg.resolve_error("RESTART")
+        if self.tray is not None:
+            self.tray.hide()
+        self.close()
         QApplication.quit()
 
     def _on_auto_update_toggled(self) -> None:
@@ -3636,18 +3662,39 @@ class MainWindow(QMainWindow):
                 script_path=str(Path(__file__).resolve())
             )
             if ok:
+                LoggModule.logg.resolve_error("AUTOSTART")
+                self.save_settings()
                 LoggModule.logg.log_app(
-                    "Autostart påslagen: "
+                    "Autostart påslagen och verifierad: "
                     f"{AutostartModule.get_autostart_command()}"
                 )
             else:
+                # Återställ kryssruta + meny så UI aldrig visar falskt PÅ-läge
+                self.autostart_checkbox.blockSignals(True)
+                self.autostart_checkbox.setChecked(False)
+                self.autostart_checkbox.blockSignals(False)
+                if getattr(self, "act_autostart", None) is not None:
+                    self.act_autostart.blockSignals(True)
+                    self.act_autostart.setChecked(False)
+                    self.act_autostart.blockSignals(False)
+                self.save_settings()
                 LoggModule.logg.log_error(
-                    "AUTOSTART", "Autostart kunde inte slås på (endast Windows)."
+                    "AUTOSTART",
+                    "Autostart kunde inte slås på (kräver Windows).",
+                )
+                QMessageBox.warning(
+                    self,
+                    "Autostart ej tillgänglig",
+                    "Autostart vid inloggning kunde inte aktiveras på detta "
+                    "system (kräver Windows).",
                 )
         else:
             ok = AutostartModule.disable_autostart()
+            if ok:
+                LoggModule.logg.resolve_error("AUTOSTART")
+            self.save_settings()
             LoggModule.logg.log_app(
-                f"Autostart {'avslagen' if ok else 'kunde inte tas bort'}"
+                f"Autostart {'avslagen' if ok else 'avstängd i inställningar'}"
             )
 
 
@@ -3692,7 +3739,12 @@ def main() -> None:
     if sys.platform.startswith("win"):
         app.setFont(QFont("Segoe UI", 10))
     window = MainWindow(saved)
-    if saved.get("start_minimized") and getattr(window, "tray", None) is not None:
+    force_visible = "--restarted-visible" in sys.argv
+    if (
+        not force_visible
+        and saved.get("start_minimized")
+        and getattr(window, "tray", None) is not None
+    ):
         # Starta minimerad i tray — ingen ruta, bara tray-ikonen + notis.
         window._tray_notify(
             "Pärmetikett Generator",
@@ -3703,6 +3755,13 @@ def main() -> None:
         )
     else:
         window.show()
+        if force_visible:
+            window.raise_()
+            window.activateWindow()
+            LoggModule.logg.log_app(
+                "App startad synligt efter automatisk omstart",
+                kategori="START",
+            )
     sys.exit(app.exec())
 
 

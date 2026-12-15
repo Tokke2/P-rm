@@ -34,6 +34,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "logo_contrast": True,
     "inkscape_path": "",           # kopplad Inkscape (valfri integration v1.16.2)        # automatisk logotypkontrast (förslag #16; v1.15.4 default på — inversen gäller ändå alltid)
     "auto_update_daily": True,    # auto-uppdatering 00:00 varje dag (REQ-K4)
+    "autostart_enabled": False,   # önskat autostart-läge (självläks vid start på Windows)
     "minimize_to_tray": False,    # stäng = minimera till systemfältet (#1)
     "separate_row_pdfs": False,   # även en PDF per rad utöver samlad (#5)
     "duplex_backside": False,     # dubbelsidig rygglapp med innehåll på baksidan (Batch #5 #2)
