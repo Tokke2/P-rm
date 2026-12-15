@@ -5,10 +5,24 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.35 — Sammanslagen & uppdaterad
+  Specifikation v7.36 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.36 — ÄNDRINGAR (2026-12-04, v1.19.1 — Kopiera alla loggar i ett klick)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARBEGÄRAN: "knapp i appen/adminpanelen för att kopiera all text i
+    loggarna för enkel och snabb felsökning":
+    - Script/loggar.py: LogManager.format_all_logs_text() samlar versionshuvud,
+      aktiva fel (fel_log.jsonl), ev. aktivt filter, daglogg, live-applogg
+      och 7-dagars arkiv i ett kopieringsklart block med automatisk maskering
+      av känsliga hemkataloger.
+    - GUI (folder.py) & ikoner (Script/ikoner.py): knappen "📋 Kopiera alla loggar"
+      (kortkommando Ctrl+Shift+C + duotone-ikon copy_logs) på Loggar-fliken,
+      i adminpanelen (Inställningar → App & system), på Hjälp-fliken och i
+      menyn Hjälp & Stöd.
+    - Tester: 3 nya i tests/test_daglogg.py — 337 st totalt.
+-->
   v7.35 — ÄNDRINGAR (2026-12-04, v1.19.0 — Batch #5 förslag #2 & #3)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARVAL: "2,3" ur Aktiv batch #5:

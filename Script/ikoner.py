@@ -334,6 +334,12 @@ ICON_SVGS: Dict[str, str] = {
         f'  <path d="M11 4V10.5H14V4" fill="{ACCENT}"/>\n'
         f'  <path d="M9.2 15.5L12 12.7L14.8 15.5M12 18V13" stroke="{PRIMARY}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
     ),
+    "copy_logs": _svg(
+        f'  <rect x="7.5" y="6.5" width="12.5" height="14.5" rx="2.3" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.1"/>\n'
+        f'  <path d="M5.5 16.5H4.8C3.8 16.5 3 15.7 3 14.7V4.8C3 3.8 3.8 3 4.8 3H13.2C14.2 3 15 3.8 15 4.8V6.5" '
+        f'fill="none" stroke="{ACCENT}" stroke-width="2.2" stroke-linecap="round"/>\n'
+        f'  <path d="M10.5 11H17M10.5 14.2H17M10.5 17.4H14.8" stroke="{PRIMARY}" stroke-width="1.9" stroke-linecap="round"/>'
+    ),
 }
 
 # Mappning från kanonisk svensk UI-text → ikonnamn
@@ -363,6 +369,7 @@ TEXT_TO_ICON: Dict[str, str] = {
     "⬇️ Sök uppdatering": "update_download",
     "🩺 Självläkning & kontrollera filer": "shield_heal",
     "📋 Skapa diagnostikrapport": "diagnostics",
+    "📋 Kopiera alla loggar": "copy_logs",
     "📦 Säkerhetskopiera lokal data (ZIP)": "backup_zip",
     "📥 Återställ lokal backup (ZIP)…": "restore_zip",
     "💖 Stöd / Donera": "heart_support",

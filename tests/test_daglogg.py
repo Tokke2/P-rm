@@ -167,6 +167,72 @@ class LayoutV112Tests(unittest.TestCase):
         # Logotypen syns i appen (40px ikon + namn överst i panelen)
         self.assertIn("app_logotyp_128.png", QT_SOURCE)
         self.assertIn("Pärmetikett Generator", QT_SOURCE)
+
+
+class KopieraAllaLoggarTests(unittest.TestCase):
+    """v1.19.1: enklicksknapp i appen/adminpanelen för att kopiera alla loggar."""
+
+    def test_format_all_logs_collects_errors_day_applog_and_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            mgr = loggar.LogManager(Path(td) / "Loggar")
+            mgr.log_app("App startad utan problem", kategori="START")
+            mgr.log_app("Varning vid testkontroll", nivå="VARNING", kategori="TEST")
+            mgr.log_error("PDF_CREATE", "Kunde inte skriva till låst fil")
+            mgr._write(
+                mgr.arkiv_dir / "fel_log_2026-12-03.jsonl",
+                [{"ts": "2026-12-03 22:10:00", "nivå": "FEL", "kod": "OLD_ERR", "meddelande": "Gammalt arkiverat fel"}],
+            )
+
+            txt = mgr.format_all_logs_text(
+                app_version="1.19.1",
+                filter_level="VARNING",
+                search_query="testkontroll",
+            )
+            self.assertIn("SAMLADE LOGGAR FÖR FELSÖKNING", txt)
+            self.assertIn("v1.19.1", txt)
+            self.assertIn("1. AKTIVA FEL", txt)
+            self.assertIn("[PDF_CREATE]", txt)
+            self.assertIn("Kunde inte skriva till låst fil", txt)
+            self.assertIn("AKTUELLT FILTER", txt)
+            self.assertIn("Varning vid testkontroll", txt)
+            self.assertIn("2. DAGLOGG", txt)
+            self.assertIn("3. LIVE-APPLOGG", txt)
+            self.assertIn("App startad utan problem", txt)
+            self.assertIn("4. ARKIVERADE LOGGAR", txt)
+            self.assertIn("Gammalt arkiverat fel", txt)
+
+    def test_format_all_logs_redacts_home_paths_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            mgr = loggar.LogManager(Path(td) / "Loggar")
+            mgr.log_error(
+                "PATH_TEST",
+                r"Kunde inte läsa C:\Users\hemlig_anvandare\Documents\test.pdf "
+                "eller /home/hemlig_anvandare/test.pdf",
+            )
+            txt = mgr.format_all_logs_text(app_version="1.19.1")
+            self.assertNotIn("hemlig_anvandare", txt)
+
+    def test_copy_all_logs_wired_across_gui_and_admin_panel(self) -> None:
+        from Script import ikoner as IkonerModule
+
+        self.assertIn("copy_logs", IkonerModule.ICON_SVGS)
+        self.assertEqual(
+            IkonerModule.TEXT_TO_ICON.get("📋 Kopiera alla loggar"),
+            "copy_logs",
+        )
+        for fragment in (
+            "def copy_all_logs_clicked(self) -> None:",
+            "format_all_logs_text(",
+            "QApplication.clipboard()",
+            'setShortcut("Ctrl+Shift+C")',
+            '"📋 Kopiera alla loggar": "📋 Copy all logs"',
+        ):
+            self.assertIn(fragment, QT_SOURCE, fragment)
+        # Minst i i18n + meny + Inställningar (App & system) + Hjälp + Loggar
+        self.assertGreaterEqual(
+            QT_SOURCE.count("📋 Kopiera alla loggar"), 5
+        )
+
         self.assertIn("QPixmap(str(logo_file))", QT_SOURCE)
 
     def test_left_panel_resizable_not_fixed(self) -> None:

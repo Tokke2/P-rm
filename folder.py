@@ -170,6 +170,7 @@ _I18N: dict = {
         "📦 Back up local data (ZIP)",
     "📥 Återställ lokal backup (ZIP)…":
         "📥 Restore local backup (ZIP)…",
+    "📋 Kopiera alla loggar": "📋 Copy all logs",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
     "⭐ Ge en stjärna på GitHub": "⭐ Star on GitHub",
@@ -625,6 +626,8 @@ NYA FUNKTIONER:
   • Arkivindex (A4) med platskoder A1-01, A1-02 …
 
 LOGGAR (§8):
+  • '📋 Kopiera alla loggar' (Ctrl+Shift+C) på Loggar, Inställningar & Hjälp
+    kopierar all loggtext direkt till urklipp för snabb felsökning
   • Fellogg = alla AKTIVA fel; åtgärdade försvinner automatiskt
   • Manuell rensning (valda/alla) på Loggar-fliken
   • Gårdagens poster arkiveras; arkivet rensas efter 7 dagar
@@ -1015,6 +1018,10 @@ class MainWindow(QMainWindow):
             "📎 Skapa skrivbordsgenväg"
         )
         act_shortcut.triggered.connect(self._create_desktop_shortcut)
+
+        act_copy_logs = help_menu.addAction("📋 Kopiera alla loggar")
+        act_copy_logs.setShortcut("Ctrl+Shift+C")
+        act_copy_logs.triggered.connect(self.copy_all_logs_clicked)
 
         act_vec_print = help_menu.addAction(
             "🎨 Exportera tryckvektor (SVG + CMYK-PDF)"
@@ -1683,6 +1690,13 @@ class MainWindow(QMainWindow):
         )
         restore_btn.clicked.connect(self.restore_local_backup_clicked)
         backup_row.addWidget(restore_btn)
+        copy_logs_admin_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_admin_btn.setToolTip(
+            "Kopierar all text i felloggen, dagloggen, live-apploggen och "
+            "arkivet direkt till urklipp (Ctrl+Shift+C) för snabb felsökning."
+        )
+        copy_logs_admin_btn.clicked.connect(self.copy_all_logs_clicked)
+        backup_row.addWidget(copy_logs_admin_btn)
         backup_row.addStretch(1)
         app_v.addLayout(backup_row)
         self.autostart_checkbox = QCheckBox("🚀 Autostart vid inloggning")
@@ -1769,6 +1783,13 @@ class MainWindow(QMainWindow):
         )
         diag_btn.clicked.connect(self.create_diagnostic_report)
         diag_row.addWidget(diag_btn)
+        copy_logs_help_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_help_btn.setToolTip(
+            "Kopierar all text ur samtliga loggar direkt till urklipp "
+            "(Ctrl+Shift+C) för snabb felsökning."
+        )
+        copy_logs_help_btn.clicked.connect(self.copy_all_logs_clicked)
+        diag_row.addWidget(copy_logs_help_btn)
         heal_help_btn = QPushButton("🩺 Självläkning & kontrollera filer")
         heal_help_btn.setToolTip(
             "Självläker lokala resurser/inställningar/loggar och verifierar "
@@ -1882,6 +1903,14 @@ class MainWindow(QMainWindow):
         self.logg_sok = QLineEdit()
         self.logg_sok.setPlaceholderText("Sök i loggen…")
         dag_row.addWidget(self.logg_sok)
+        copy_logs_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_btn.setObjectName("accent")
+        copy_logs_btn.setToolTip(
+            "Kopierar all text ur fellogg, daglogg, live-applogg och arkiv "
+            "direkt till urklipp (Ctrl+Shift+C) för snabb felsökning."
+        )
+        copy_logs_btn.clicked.connect(self.copy_all_logs_clicked)
+        dag_row.addWidget(copy_logs_btn)
         export_btn = QPushButton("💾 Exportera")
         export_btn.clicked.connect(self._export_logg_day)
         dag_row.addWidget(export_btn)
@@ -1948,6 +1977,12 @@ class MainWindow(QMainWindow):
         clear_all.clicked.connect(self._clear_all_errors)
         buttons.addWidget(clear_all)
         buttons.addStretch(1)
+        copy_fel_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_fel_btn.setToolTip(
+            "Kopierar alla aktiva fel och hela logghistoriken till urklipp."
+        )
+        copy_fel_btn.clicked.connect(self.copy_all_logs_clicked)
+        buttons.addWidget(copy_fel_btn)
         refresh = QPushButton("🔄 Uppdatera")
         refresh.clicked.connect(self._refresh_loggar)
         buttons.addWidget(refresh)
@@ -3203,6 +3238,46 @@ class MainWindow(QMainWindow):
             f"{summary['pdf']} PDF · {summary['utskrift']} utskrift · "
             f"{summary['uppdatering']} uppdatering · "
             f"{summary['varning']} varningar · {summary['fel']} fel"
+        )
+
+    def copy_all_logs_clicked(self) -> None:
+        """Kopierar all text ur samtliga loggar direkt till urklipp."""
+        day = (
+            self.logg_dag_combo.currentText()
+            if getattr(self, "logg_dag_combo", None) is not None else ""
+        )
+        nivå = (
+            self.logg_niva_combo.currentText()
+            if getattr(self, "logg_niva_combo", None) is not None else "Alla"
+        )
+        query = (
+            self.logg_sok.text().strip()
+            if getattr(self, "logg_sok", None) is not None else ""
+        )
+        ver_txt = UpdaterModule.read_installed_version()
+        text = LoggModule.logg.format_all_logs_text(
+            selected_day=day or None,
+            app_version=ver_txt,
+            filter_level=nivå,
+            search_query=query,
+            redact_paths=True,
+        )
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(text)
+        line_count = text.count("\n")
+        LoggModule.logg.log_app(
+            f"Alla loggar kopierade till urklipp ({line_count} rader)",
+            kategori="LOGG",
+        )
+        self._refresh_loggar()
+        QMessageBox.information(
+            self,
+            "Loggar kopierade till urklipp",
+            f"✓ Alla loggar är kopierade ({line_count} rader).\n\n"
+            "Innehåller: aktiva fel, daglogg, live-applogg och arkiv.\n"
+            "Klistra in direkt med Ctrl+V för enkel och snabb felsökning\n"
+            "(känsliga hemkataloger är automatiskt maskerade).",
         )
 
     def _export_logg_day(self) -> None:
