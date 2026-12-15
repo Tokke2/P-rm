@@ -5,8 +5,9 @@ ryggetiketter (`41×64 mm` / `57×64 mm`), A4-index, verifikatetiketter och arki
 
 ## Funktioner
 
-* **Etiketter & verifikat:** ryggetiketter (enkel- eller **dubbelsidiga** med innehållslista på baksidan), A4-index, verifikat för hela året (`se`/`en`/`no`) samt arkivindex med valfri Code 128-streckkod.
-* **Skarp vektorlogotyp v3 & vektorikoner:** SVG och PDF ritas som äkta redigerbara vektorbanor för tryck (inkl. exporterbart SVG + CMYK-PDF-paket samt skarpa HiDPI-ikoner i hela appen).
+* **Etiketter, snabbverktyg & verifikat:** ryggetiketter (enkel- eller **dubbelsidiga** med innehållslista på baksidan), flerradig inklistring direkt från urklipp/Excel med 1-klicks Ångra, A4-index, verifikat (`se`/`en`/`no`) och arkivindex med valfri Code 128-streckkod.
+* **Luftig layout & 3 teman:** valbart *Ljust*, *Mjukt kontorstema* och *Mörkt tema* live utan omstart, hopfällbara avancerade vektorverktyg samt skarpa HiDPI-ikoner i hela appen.
+* **Skarp vektorlogotyp v3:** SVG och PDF ritas som äkta redigerbara vektorbanor för tryck (inkl. exporterbart SVG + CMYK-PDF-paket).
 * **Självläkning, säker uppdatering & lokal ZIP-backup:** automatisk kontroll/reparation mot `RELEASE_MANIFEST.json`, ett-klicks lokal säkerhetskopia/återställning (`.zip` inför datorbyte) och 100 % skyddad lokal data vid uppdatering.
 * **Tyst drift:** startar utan terminalfönster (`pythonw.exe`) med systemfältsikon (tray) och automatisk midnattskontroll.
 

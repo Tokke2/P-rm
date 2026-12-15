@@ -327,3 +327,134 @@ class AiryLayoutV1200Tests(unittest.TestCase):
             "QSplitter(Qt.Orientation.Vertical)",
         ):
             self.assertIn(expected, QT_SOURCE, expected)
+
+
+class V1210ImprovementsTests(unittest.TestCase):
+    """v1.21.0: #2 hopfällbar Avancerat i Logotyp, #3 rad-snabbverktyg & flerradig inklistring, #4 valbart tema."""
+
+    def test_split_clipboard_into_label_rows_handles_lines_tabs_and_cap(self) -> None:
+        from Script.gui_helpers import split_clipboard_into_label_rows
+
+        self.assertEqual(split_clipboard_into_label_rows(""), [])
+        self.assertEqual(split_clipboard_into_label_rows("  \n\r\n\t \n"), [])
+
+        # Enkel flerradig lista — tomrader ignoreras
+        res = split_clipboard_into_label_rows("Pärm 1\n\n  Pärm 2  \r\nPärm 3")
+        self.assertEqual(res, [("Pärm 1", ""), ("Pärm 2", ""), ("Pärm 3", "")])
+
+        # Excel/tabb med 2+ kolumner → (framsida, baksida)
+        tsv = "Bokföring 2026\tJan–Jun verifikat\n\tEndast baksida\nBokslut\tÅrsredovisning\tRevisionsberättelse"
+        res_tsv = split_clipboard_into_label_rows(tsv)
+        self.assertEqual(
+            res_tsv,
+            [
+                ("Bokföring 2026", "Jan–Jun verifikat"),
+                ("Endast baksida", ""),
+                ("Bokslut", "Årsredovisning · Revisionsberättelse"),
+            ],
+        )
+
+        # Maxgräns respekteras (t.ex. Index = 12 eller Rygg = 50)
+        many = "\n".join(f"Rad {i}" for i in range(1, 25))
+        self.assertEqual(len(split_clipboard_into_label_rows(many, max_rows=12)), 12)
+
+    def test_settings_defaults_include_logo_advanced_and_ui_theme(self) -> None:
+        from Script.settings_store import DEFAULT_SETTINGS
+
+        self.assertIn("logo_advanced_open", DEFAULT_SETTINGS)
+        self.assertFalse(DEFAULT_SETTINGS["logo_advanced_open"])
+        self.assertEqual(DEFAULT_SETTINGS.get("ui_theme"), "light")
+
+    def test_new_vector_icons_and_dark_variant_render_cleanly(self) -> None:
+        from Script import ikoner as IkonerModule
+
+        for icon_name in (
+            "check_all",
+            "uncheck_all",
+            "paste_list",
+            "undo_restore",
+            "theme_palette",
+        ):
+            self.assertIn(icon_name, IkonerModule.ICON_SVGS)
+            svg_def = IkonerModule.svg_for_variant(icon_name, "default")
+            svg_dark = IkonerModule.svg_for_variant(icon_name, "dark")
+            self.assertIn("<svg", svg_def)
+            self.assertIn("<svg", svg_dark)
+            self.assertNotEqual(svg_def, svg_dark)
+            png_dark = IkonerModule.render_icon_png_bytes(
+                icon_name, 32, variant="dark"
+            )
+            self.assertIsNotNone(png_dark)
+            self.assertTrue(png_dark.startswith(b"\x89PNG"))
+
+        for btn_txt, expected_icon in (
+            ("☑ Markera alla", "check_all"),
+            ("☐ Avmarkera alla", "uncheck_all"),
+            ("📋 Klistra in lista", "paste_list"),
+            ("↩ Ångra", "undo_restore"),
+            ("🌓 Tema", "theme_palette"),
+        ):
+            self.assertEqual(
+                IkonerModule.TEXT_TO_ICON.get(btn_txt), expected_icon
+            )
+
+    def test_folder_wires_collapsible_logo_advanced_row_tools_and_themes(self) -> None:
+        for expected in (
+            # #2 Hopfällbar Avancerat i Logotyp-kortet
+            "self.logo_adv_toggle_btn = QPushButton(",
+            "self.logo_advanced_container = QWidget()",
+            "def _toggle_logo_advanced(self) -> None:",
+            # #3 Snabbverktyg ovanför etikettradrna + urklipp + ångra
+            "def select_all_label_rows(self) -> None:",
+            "def deselect_all_label_rows(self) -> None:",
+            "def paste_multiline_into_rows(self) -> None:",
+            "def clear_all_label_rows_text(self) -> None:",
+            "def undo_label_rows_change(self) -> None:",
+            "split_clipboard_into_label_rows(",
+            # #4 Valbart tema (light / office / dark)
+            'VALID_THEMES = ("light", "office", "dark")',
+            "def build_qss(theme: str = \"light\") -> str:",
+            "def _switch_theme(self, theme: str) -> None:",
+            "def cycle_theme_clicked(self) -> None:",
+            "self.theme_combo = ParmComboBox()",
+            'setObjectName("rowsContainer")',
+            'setObjectName("helpView")',
+        ):
+            self.assertIn(expected, QT_SOURCE, expected)
+
+    def test_build_qss_renders_light_office_and_dark_themes_without_errors(self) -> None:
+        import ast
+
+        tree = ast.parse(QT_SOURCE)
+        const_nodes = [
+            n for n in tree.body
+            if isinstance(n, ast.Assign)
+            and isinstance(n.value, (ast.Constant, ast.Tuple))
+        ]
+        fn_node = next(
+            n for n in tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "build_qss"
+        )
+        mod = ast.Module(body=const_nodes + [fn_node], type_ignores=[])
+        ns: dict = {}
+        exec(compile(mod, "folder.py", "exec"), ns)
+        build_qss = ns["build_qss"]
+
+        qss_light = build_qss("light")
+        qss_office = build_qss("office")
+        qss_dark = build_qss("dark")
+        qss_fallback = build_qss("unknown-theme")
+
+        self.assertEqual(qss_light, qss_fallback)
+        self.assertNotEqual(qss_light, qss_office)
+        self.assertNotEqual(qss_light, qss_dark)
+        self.assertIn("#121B26", qss_dark)
+        self.assertIn("#EAEEF3", qss_office)
+        for qss in (qss_light, qss_office, qss_dark):
+            self.assertIn("QWidget#rowsContainer", qss)
+            self.assertIn("QPlainTextEdit#helpView", qss)
+            self.assertIn("QPushButton#subtleToggle", qss)
+            self.assertIn("QPushButton#compactTool", qss)
+            self.assertIn("padding: 20px 16px 14px 16px;", qss)
+
+

@@ -340,6 +340,28 @@ ICON_SVGS: Dict[str, str] = {
         f'fill="none" stroke="{ACCENT}" stroke-width="2.2" stroke-linecap="round"/>\n'
         f'  <path d="M10.5 11H17M10.5 14.2H17M10.5 17.4H14.8" stroke="{PRIMARY}" stroke-width="1.9" stroke-linecap="round"/>'
     ),
+    "check_all": _svg(
+        f'  <rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <path d="M7.6 12.3L10.6 15.3L16.6 8.8" stroke="{ACCENT}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    ),
+    "uncheck_all": _svg(
+        f'  <rect x="3.5" y="3.5" width="17" height="17" rx="3.2" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <rect x="7.5" y="11" width="9" height="2.2" rx="1.1" fill="{ACCENT}"/>'
+    ),
+    "paste_list": _svg(
+        f'  <rect x="4.5" y="5" width="15" height="16" rx="2.5" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <rect x="8.5" y="2.8" width="7" height="4" rx="1.5" fill="{ACCENT}" stroke="{PRIMARY}" stroke-width="1.8"/>\n'
+        f'  <path d="M8 10.5H16M8 14H16M8 17.5H13.5" stroke="{PRIMARY}" stroke-width="2" stroke-linecap="round"/>'
+    ),
+    "undo_restore": _svg(
+        f'  <path d="M8.5 7.5L4.5 11.5L8.5 15.5" stroke="{ACCENT}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>\n'
+        f'  <path d="M5 11.5H14.2C17.2 11.5 19.5 13.6 19.5 16.3C19.5 18.2 18.4 19.6 16.8 20.2" stroke="{PRIMARY}" stroke-width="2.2" stroke-linecap="round"/>'
+    ),
+    "theme_palette": _svg(
+        f'  <circle cx="12" cy="12" r="9" fill="#FFFFFF" stroke="{PRIMARY}" stroke-width="2.2"/>\n'
+        f'  <path d="M12 3A9 9 0 0 1 12 21V3Z" fill="{ACCENT}"/>\n'
+        f'  <circle cx="12" cy="12" r="9" fill="none" stroke="{PRIMARY}" stroke-width="2.2"/>'
+    ),
 }
 
 # Mappning från kanonisk svensk UI-text → ikonnamn
@@ -379,6 +401,14 @@ TEXT_TO_ICON: Dict[str, str] = {
     "🖨 Skriv ut igen": "printer",
     "✕ Rensa valda fel": "clear_x",
     "🗑 Rensa alla": "trash",
+    # Etikett-snabbverktyg & Tema (v1.21.0)
+    "☑ Markera alla": "check_all",
+    "☐ Avmarkera alla": "uncheck_all",
+    "📋 Klistra in lista": "paste_list",
+    "🗑 Rensa rader": "trash",
+    "↩ Ångra": "undo_restore",
+    "🌓 Tema": "theme_palette",
+    "🌓 Tema / Theme": "theme_palette",
     # Menyer & Tray & Donationsmeny
     "⬇️ Sök uppdatering nu": "update_download",
     "🕒 Auto-uppdatering 00:00 varje dag": "clock_auto",
@@ -400,10 +430,10 @@ TEXT_TO_ICON: Dict[str, str] = {
 }
 
 _LEADING_EMOJI_RE = re.compile(
-    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨🩺↻☕📦📥]\uFE0F?\s*)+"
+    r"^(?:[📄🖨🗂📤⬇️🕒🚀📁⭐📂✕🧾📋🔗🔌💾🔄🗑💖🌐🐞ℹ️📎🌍🔽🎨🩺↻☕📦📥☑☐↩🌓🧹]\uFE0F?\s*)+"
 )
 
-_ICON_PNG_CACHE: Dict[Tuple[str, int, str], bytes] = {}
+_ICON_PNG_CACHE: Dict[Tuple[str, int, str, str], bytes] = {}
 
 
 def strip_leading_symbol(text: str) -> str:
@@ -417,13 +447,20 @@ def strip_leading_symbol(text: str) -> str:
 
 
 def svg_for_variant(name: str, variant: str = "default") -> Optional[str]:
-    """Returnerar SVG-källan för *name*, anpassad för knappvariant."""
+    """Returnerar SVG-källan för *name*, anpassad för knapp-/temavariant."""
     svg = ICON_SVGS.get(name)
     if not svg:
         return None
     if variant == "on_accent":
         # Högkontrast på orange (#F6A03C) bakgrund
         svg = svg.replace(ACCENT, "#FFFFFF").replace(PRIMARY, "#10233B")
+    elif variant == "dark":
+        # Högkontrast på mörk knapp/flik (#1B2838)
+        svg = (
+            svg.replace("#FFFFFF", "#24364B")
+            .replace(PRIMARY, "#E4EEF8")
+            .replace(ACCENT, "#FFB04E")
+        )
     return svg
 
 
@@ -494,6 +531,12 @@ def render_icon_png_bytes(
                 if variant == "on_accent":
                     svg_text = svg_text.replace(ACCENT, "#FFFFFF").replace(
                         PRIMARY, "#10233B"
+                    )
+                elif variant == "dark":
+                    svg_text = (
+                        svg_text.replace("#FFFFFF", "#24364B")
+                        .replace(PRIMARY, "#E4EEF8")
+                        .replace(ACCENT, "#FFB04E")
                     )
             except OSError:
                 svg_text = None

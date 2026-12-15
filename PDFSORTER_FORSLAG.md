@@ -154,7 +154,7 @@ Helt nya förslag — inget återbrukat från 25-listan eller batch #1–#4:
 | 6 | Ångra / Gör om för etikettlistan | Snabbhistorik som återställer senast raderade eller rensade etikettrader med ett klick. |
 | 7 | Valbar dekorram innanför klippkanten | Tunn ram eller avrundad innerlinje runt etiketten för tydligare pärmryggar. |
 | 8 | Räkenskapsårs-intervall på etiketten | Automatisk datumrad under rubriken (t.ex. `2026-01-01 – 2026-12-31`) styrd av valt år. |
-| 9 | Klistra in flerradig lista direkt i rader | Kopiera flera rader från Urklipp och fördela dem automatiskt till Etikett 1..N i ett steg. |
+| 9 | **BYGGD (v1.21.0):** Klistra in flerradig lista direkt i rader | Kopiera flera rader från Urklipp och fördela dem automatiskt till Etikett 1..N i ett steg (inkl. tabb-separerad framsida/baksida och 1-klicks Ångra). |
 | 10 | Linjerade reservetiketter på lediga rutor | Fyll ut oanvända platser på A4-arket med linjerade reservetiketter för handskrift så inget papper slösas. |
 
 ---

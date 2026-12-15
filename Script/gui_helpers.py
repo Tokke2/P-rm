@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import List, Sequence, Tuple
 
 
 def make_treeview_interactive(tree, data_columns: Sequence[str]):
@@ -72,4 +72,49 @@ def make_treeview_interactive(tree, data_columns: Sequence[str]):
     return tree
 
 
-__all__ = ["make_treeview_interactive"]
+def split_clipboard_into_label_rows(
+    raw_text: str,
+    *,
+    max_rows: int = 50,
+) -> List[Tuple[str, str]]:
+    """Delar upp inklistrad flerradig text till ``[(framsida, baksida), …]``.
+
+    • Tomma rader hoppas över.
+    • Om en rad innehåller tabb (``\\t``, t.ex. kopierade 2 kolumner ur Excel)
+      tolkas kolumn 1 som framsida och kolumn 2 som baksida/innehåll.
+    • Begränsas till ``max_rows`` (standard 50, eller 12 vid Index).
+    """
+    if not raw_text or max_rows < 1:
+        return []
+    normalized = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+    pairs: List[Tuple[str, str]] = []
+    for raw_line in normalized.split("\n"):
+        if not raw_line.strip():
+            continue
+        if "\t" in raw_line:
+            cols = [c.strip() for c in raw_line.split("\t")]
+            non_empty = [c for c in cols if c]
+            if not non_empty:
+                continue
+            if cols[0]:
+                front = cols[0]
+                rest = [c for c in cols[1:] if c]
+                back = " · ".join(rest)
+            else:
+                front = non_empty[0]
+                back = " · ".join(non_empty[1:])
+        else:
+            front = raw_line.strip()
+            back = ""
+        if not front:
+            continue
+        pairs.append((front, back))
+        if len(pairs) >= max_rows:
+            break
+    return pairs
+
+
+__all__ = [
+    "make_treeview_interactive",
+    "split_clipboard_into_label_rows",
+]

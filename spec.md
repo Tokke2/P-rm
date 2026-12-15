@@ -5,10 +5,33 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.40 — Sammanslagen & uppdaterad
+  Specifikation v7.41 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.41 — ÄNDRINGAR (2026-12-04, v1.21.0 — Hopfällbar Avancerat, rad-snabbverktyg & 3 teman)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARVAL ("2,3,4"):
+    - #2 Hopfällbar "Avancerat"-del i Logotyp-kortet (folder.py + settings_store.py):
+      * Exportera tryckvektor (SVG + CMYK-PDF) och valfri Inkscape-koppling är
+        nu samlade under "▸/▾ Avancerade vektorverktyg" (sparas som
+        logo_advanced_open i settings.json, default False) så Logotyp-kortet
+        blir avsevärt renare och kortare i vardagsbruk.
+    - #3 Snabbverktyg ovanför etikettradrna + flerradig inklistring & Ångra
+      (folder.py + Script/gui_helpers.py, täcker även Batch #5 #9):
+      * Ny verktygsrad överst i Etiketttext-kortet: ☑ Markera alla,
+        ☐ Avmarkera alla, 📋 Klistra in lista, 🗑 Rensa rader och ↩ Ångra.
+      * split_clipboard_into_label_rows() fördelar rader ur urklipp direkt till
+        Etikett 1..N, utökar Antal vid behov, slår på Flera etiketter vid ≥2
+        rader och fyller även baksidan vid tabb-separerade kolumner från Excel.
+    - #4 Valbart Ljust / Mjukt kontorstema / Mörkt tema (folder.py + Script/ikoner.py):
+      * build_qss(theme) stöder "light", "office" och "dark" live utan omstart
+        via 🌓 Tema-knappen i headern, menyn Språk/Language, högerklicksmenyn
+        samt Inställningar → App & system (sparas som ui_theme i settings.json).
+      * Script/ikoner.py har mörkervariant ("dark") + 5 nya duotone-ikoner
+        (check_all, uncheck_all, paste_list, undo_restore, theme_palette).
+    - Tester: 5 nya i tests/test_daglogg.py — 355 st totalt.
+-->
   v7.40 — ÄNDRINGAR (2026-12-04, v1.20.0 — Luftig, modern kortlayout i alla flikar)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARBEGÄRAN: "kan något göras bättre, bättre luftig layout?":

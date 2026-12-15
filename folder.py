@@ -63,6 +63,7 @@ from Script import (
     arkivindex as ArkivindexModule,
     diagnostik as DiagnostikModule,
     autostart as AutostartModule,
+    gui_helpers as GuiHelpersModule,
     ikoner as IkonerModule,
     label as LabelModule,
     loggar as LoggModule,
@@ -147,10 +148,18 @@ class ParmSpinBox(QSpinBox):
             event.ignore()
 
 
-# ── GUI-språk sv/en (#7) ─────────────────────────────────
+# ── GUI-språk sv/en (#7) & Tema (v1.21.0) ────────────────
 # Svenska = källtexter. _I18N mappar sv→en; apply_language() går igenom
 # alla widgets och översätter statiska texter (fungerar live, utan omstart).
 CURRENT_LANGUAGE = "sv"
+VALID_THEMES = ("light", "office", "dark")
+CURRENT_THEME = "light"
+
+THEME_LABELS_SV = {
+    "light": "Ljust (standard)",
+    "office": "Mjukt kontorstema",
+    "dark": "Mörkt tema",
+}
 
 _I18N: dict = {
     # Flikar
@@ -176,6 +185,19 @@ _I18N: dict = {
     "Underhåll, säkerhetskopia & felsökning":
         "Maintenance, backup & troubleshooting",
     "Snabbverktyg & support": "Quick tools & support",
+    "▸ Avancerade vektorverktyg": "▸ Advanced vector tools",
+    "▾ Avancerade vektorverktyg": "▾ Advanced vector tools",
+    "☑ Markera alla": "☑ Select all",
+    "☐ Avmarkera alla": "☐ Deselect all",
+    "📋 Klistra in lista": "📋 Paste list",
+    "🗑 Rensa rader": "🗑 Clear rows",
+    "↩ Ångra": "↩ Undo",
+    "🌓 Tema": "🌓 Theme",
+    "🌓 Tema / Theme": "🌓 Theme",
+    "Tema:": "Theme:",
+    "Ljust (standard)": "Light (default)",
+    "Mjukt kontorstema": "Soft office",
+    "Mörkt tema": "Dark theme",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
     "⭐ Ge en stjärna på GitHub": "⭐ Star on GitHub",
@@ -355,6 +377,11 @@ def _make_vector_qicon(icon_name: str, variant: str = "default") -> QIcon:
     return icon
 
 
+def _default_icon_variant() -> str:
+    """Standardvariant för vektorikoner enligt aktivt tema."""
+    return "dark" if CURRENT_THEME == "dark" else "default"
+
+
 def _decorate_action_icon(action: QAction) -> None:
     """Sätter skarp vektorikon på en QAction (bevarar i18n-nyckel)."""
     sv_key = action.property("i18n_sv")
@@ -365,7 +392,7 @@ def _decorate_action_icon(action: QAction) -> None:
     icon_name = IkonerModule.TEXT_TO_ICON.get(str(sv_key))
     if not icon_name:
         return
-    qicon = _make_vector_qicon(icon_name)
+    qicon = _make_vector_qicon(icon_name, variant=_default_icon_variant())
     if not qicon.isNull():
         action.setIcon(qicon)
         base_txt = (
@@ -379,9 +406,9 @@ def _decorate_action_icon(action: QAction) -> None:
 
 def _apply_vector_icons(window) -> None:
     """Applicerar enhetliga skarpa vektorikoner på flikar, knappar & menyer."""
+    base_var = _default_icon_variant()
     tabs = getattr(window, "tabs", None)
     if isinstance(tabs, QTabWidget):
-        tabs.setIconSize(QSize(18, 18))
         tabs.setIconSize(QSize(20, 20))
         for idx in range(tabs.count()):
             sv_tab = tabs.tabBar().tabData(idx)
@@ -391,7 +418,7 @@ def _apply_vector_icons(window) -> None:
                 tabs.tabBar().setTabData(idx, sv_tab)
             icon_name = IkonerModule.TEXT_TO_ICON.get(str(sv_tab))
             if icon_name:
-                qic = _make_vector_qicon(icon_name)
+                qic = _make_vector_qicon(icon_name, variant=base_var)
                 if not qic.isNull():
                     tabs.setTabIcon(idx, qic)
 
@@ -406,7 +433,7 @@ def _apply_vector_icons(window) -> None:
             if not icon_name:
                 continue
             variant = (
-                "on_accent" if widget.objectName() == "accent" else "default"
+                "on_accent" if widget.objectName() == "accent" else base_var
             )
             qic = _make_vector_qicon(icon_name, variant=variant)
             if not qic.isNull():
@@ -438,9 +465,9 @@ def _apply_vector_icons(window) -> None:
                     _decorate_action_icon(sub)
 
     sok = getattr(window, "logg_sok", None)
-    if isinstance(sok, QLineEdit) and not sok.property("has_search_icon"):
-        s_icon = _make_vector_qicon("search")
-        if not s_icon.isNull():
+    if isinstance(sok, QLineEdit):
+        s_icon = _make_vector_qicon("search", variant=base_var)
+        if not s_icon.isNull() and not sok.property("has_search_icon"):
             sok.addAction(s_icon, QLineEdit.ActionPosition.LeadingPosition)
             sok.setProperty("has_search_icon", True)
 
@@ -505,6 +532,14 @@ def apply_language(window) -> None:
                         )
                     elif sub.text() in mapping:
                         sub.setText(mapping[sub.text()])
+    combo = getattr(window, "theme_combo", None)
+    if combo is not None:
+        combo.blockSignals(True)
+        for idx in range(combo.count()):
+            code = str(combo.itemData(idx) or "")
+            if code in THEME_LABELS_SV:
+                combo.setItemText(idx, tr_text(THEME_LABELS_SV[code]))
+        combo.blockSignals(False)
     # Loggar-tabellrubriker
     fel_table = getattr(window, "fel_table", None)
     if fel_table is not None:
@@ -696,34 +731,151 @@ def get_copyright_notice() -> str:
 # DESIGN (QSS) — logotypens färger, tydlig och skarp
 # ──────────────────────────────────────────────────────────
 
-def build_qss() -> str:
-    """Modern design-system (v1.9.0): lugn palett, kort-look, tydlig
-    typhierarki, mjuka hover-/fokus-tillstånd. Brandfärger bevarade:
-    djupblå #1E3A5F + orange #F6A03C."""
+def build_qss(theme: str = "light") -> str:
+    """Modern design-system med 3 teman (v1.21.0):
+      • 'light'  — Ljust standardtema (marinblå #1E3A5F + orange #F6A03C)
+      • 'office' — Mjukt kontorstema (dämpad varmgrå utan bländande helvitt)
+      • 'dark'   — Mörkt kvällstema (djup skifferblå + krispig ljus text)
+    """
+    t = theme if theme in VALID_THEMES else "light"
+    if t == "dark":
+        pal = {
+            "bg": "#121B26",
+            "fg": "#E7EFF8",
+            "heading": "#F2F7FC",
+            "muted": "#9AB0C7",
+            "pane_bg": "#162130",
+            "pane_border": "#273A50",
+            "card_bg": "#1A2738",
+            "card_border": "#2C425B",
+            "input_bg": "#213146",
+            "input_border": "#36506D",
+            "btn_bg": "#1F2F44",
+            "btn_fg": "#EAF2FA",
+            "btn_border": "#36506D",
+            "btn_hover_bg": "#283D57",
+            "btn_hover_border": "#4D739B",
+            "btn_pressed_bg": "#192636",
+            "btn_disabled_fg": "#657B92",
+            "btn_disabled_bg": "#182331",
+            "btn_disabled_border": "#25364A",
+            "accent_fg": "#10233B",
+            "sel_bg": "#3A2E1E",
+            "sel_fg": "#FFE2BD",
+            "check_border": "#637F9C",
+            "table_grid": "#24364B",
+            "table_alt": "#1E2D40",
+            "hdr_bg": "#223348",
+            "hdr_fg": "#DCE8F5",
+            "menu_bg": "#192535",
+            "menu_hover": "#25374E",
+            "menu_sep": "#2A3E56",
+            "scroll_handle": "#46607B",
+            "splitter": "#283B52",
+            "status_bg": "#162130",
+            "subtle_fg": "#B7CBE0",
+        }
+    elif t == "office":
+        pal = {
+            "bg": "#EAEEF3",
+            "fg": "#1C2938",
+            "heading": PRIMARY,
+            "muted": "#596A7D",
+            "pane_bg": "#F1F4F8",
+            "pane_border": "#CFD9E5",
+            "card_bg": "#F7F9FB",
+            "card_border": "#CBD6E3",
+            "input_bg": "#FCFDFF",
+            "input_border": "#B8C6D6",
+            "btn_bg": "#F8FAFC",
+            "btn_fg": PRIMARY,
+            "btn_border": "#BCCAD9",
+            "btn_hover_bg": "#EDF3FA",
+            "btn_hover_border": PRIMARY_LIGHT,
+            "btn_pressed_bg": "#E2ECF6",
+            "btn_disabled_fg": "#9BA9B8",
+            "btn_disabled_bg": "#EEF2F6",
+            "btn_disabled_border": "#D5DEE8",
+            "accent_fg": PRIMARY,
+            "sel_bg": "#FDEBD2",
+            "sel_fg": PRIMARY,
+            "check_border": "#8FA2B7",
+            "table_grid": "#E2E8F0",
+            "table_alt": "#F1F5F9",
+            "hdr_bg": "#E4ECF5",
+            "hdr_fg": "#2E4966",
+            "menu_bg": "#F7F9FB",
+            "menu_hover": "#E6EEF7",
+            "menu_sep": "#D8E1EC",
+            "scroll_handle": "#AEBECE",
+            "splitter": "#D8E2ED",
+            "status_bg": "#F4F7FA",
+            "subtle_fg": "#355272",
+        }
+    else:
+        pal = {
+            "bg": BG,
+            "fg": "#1E2A38",
+            "heading": PRIMARY,
+            "muted": "#6B7A8C",
+            "pane_bg": "#F9FBFD",
+            "pane_border": "#E2E9F1",
+            "card_bg": "white",
+            "card_border": "#DCE5EF",
+            "input_bg": "white",
+            "input_border": "#C7D3E0",
+            "btn_bg": "white",
+            "btn_fg": PRIMARY,
+            "btn_border": "#C7D3E0",
+            "btn_hover_bg": "#F4F8FC",
+            "btn_hover_border": PRIMARY_LIGHT,
+            "btn_pressed_bg": "#E9F1F8",
+            "btn_disabled_fg": "#A6B3C2",
+            "btn_disabled_bg": "#F6F8FA",
+            "btn_disabled_border": "#DFE6ED",
+            "accent_fg": PRIMARY,
+            "sel_bg": "#FDEBD2",
+            "sel_fg": PRIMARY,
+            "check_border": "#9FB0C2",
+            "table_grid": "#EDF1F5",
+            "table_alt": "#F8FAFC",
+            "hdr_bg": "#EEF3F8",
+            "hdr_fg": "#34506E",
+            "menu_bg": "white",
+            "menu_hover": "#EEF3F8",
+            "menu_sep": "#E7EDF3",
+            "scroll_handle": "#B9C6D4",
+            "splitter": "#E6EEF6",
+            "status_bg": "white",
+            "subtle_fg": "#355272",
+        }
+
     return f"""
-QWidget {{ background: {BG}; color: #1E2A38; font-size: 10pt; }}
-QLabel#h1 {{ font-size: 13.5pt; font-weight: 700; color: {PRIMARY}; }}
-QLabel#rubrik {{ font-size: 13.5pt; font-weight: 700; color: {PRIMARY}; }}
-QLabel#muted {{ color: #6B7A8C; font-size: 9pt; }}
+QWidget {{ background: {pal["bg"]}; color: {pal["fg"]}; font-size: 10pt; }}
+QLabel {{ background: transparent; }}
+QCheckBox, QRadioButton {{ background: transparent; }}
+QLabel#h1 {{ font-size: 13.5pt; font-weight: 700; color: {pal["heading"]}; }}
+QLabel#rubrik {{ font-size: 13.5pt; font-weight: 700; color: {pal["heading"]}; }}
+QLabel#muted {{ color: {pal["muted"]}; font-size: 9pt; }}
 
 /* Flikar — luftiga, platta "understryknings"-flikar */
 QTabWidget::pane {{
-    border: 1px solid #E2E9F1; background: #F9FBFD;
+    border: 1px solid {pal["pane_border"]}; background: {pal["pane_bg"]};
     border-radius: 12px; top: 8px;
 }}
 QTabBar::tab {{
     padding: 11px 26px; margin-right: 6px;
-    background: transparent; color: #6B7A8C;
+    background: transparent; color: {pal["muted"]};
     border-bottom: 3px solid transparent; font-weight: 600;
 }}
-QTabBar::tab:hover {{ color: {PRIMARY}; }}
-QTabBar::tab:selected {{ color: {PRIMARY}; border-bottom: 3px solid {ACCENT}; }}
+QTabBar::tab:hover {{ color: {pal["heading"]}; }}
+QTabBar::tab:selected {{ color: {pal["heading"]}; border-bottom: 3px solid {ACCENT}; }}
 
 /* Kort (QGroupBox) — generös toppmarginal så rubrik aldrig krockar med innehåll */
 QGroupBox {{
-    font-weight: 600; color: {PRIMARY};
-    border: 1px solid #DCE5EF; border-radius: 12px;
-    margin-top: 16px; background: white;
+    font-weight: 600; color: {pal["heading"]};
+    border: 1px solid {pal["card_border"]}; border-radius: 12px;
+    margin-top: 16px; background: {pal["card_bg"]};
     padding: 20px 16px 14px 16px;
 }}
 QGroupBox::title {{
@@ -731,81 +883,120 @@ QGroupBox::title {{
     padding: 0 6px; background: transparent;
 }}
 QFrame#rowsCard {{
-    background: white; border: 1px solid #DCE5EF; border-radius: 12px;
+    background: {pal["card_bg"]}; border: 1px solid {pal["card_border"]}; border-radius: 12px;
+}}
+QWidget#rowsContainer {{ background: {pal["card_bg"]}; }}
+QPlainTextEdit#helpView {{
+    padding: 14px 18px; border-radius: 10px;
+    background: {pal["card_bg"]}; border: 1px solid {pal["card_border"]};
 }}
 
-/* Knappar: tysta sekundära + fyllda accentknappar */
+/* Knappar: tysta sekundära + fyllda accentknappar + diskret sektionstoggle */
 QPushButton {{
-    background: white; color: {PRIMARY};
-    border: 1px solid #C7D3E0; border-radius: 8px;
+    background: {pal["btn_bg"]}; color: {pal["btn_fg"]};
+    border: 1px solid {pal["btn_border"]}; border-radius: 8px;
     padding: 8px 14px; font-weight: 600;
 }}
-QPushButton:hover {{ border-color: {PRIMARY_LIGHT}; background: #F4F8FC; }}
-QPushButton:pressed {{ background: #E9F1F8; }}
-QPushButton:disabled {{ color: #A6B3C2; border-color: #DFE6ED; background: #F6F8FA; }}
-QPushButton#accent {{ background: {ACCENT}; color: {PRIMARY}; border: none; }}
+QPushButton:hover {{ border-color: {pal["btn_hover_border"]}; background: {pal["btn_hover_bg"]}; }}
+QPushButton:pressed {{ background: {pal["btn_pressed_bg"]}; }}
+QPushButton:disabled {{
+    color: {pal["btn_disabled_fg"]};
+    border-color: {pal["btn_disabled_border"]};
+    background: {pal["btn_disabled_bg"]};
+}}
+QPushButton#accent {{ background: {ACCENT}; color: {pal["accent_fg"]}; border: none; }}
 QPushButton#accent:hover {{ background: #FFB55C; }}
 QPushButton#accent:pressed {{ background: #E8912D; }}
+QPushButton#subtleToggle {{
+    background: transparent; color: {pal["subtle_fg"]};
+    border: 1px dashed {pal["btn_border"]}; border-radius: 7px;
+    padding: 5px 10px; font-weight: 600; text-align: left;
+}}
+QPushButton#subtleToggle:hover {{
+    border-color: {ACCENT}; background: {pal["btn_hover_bg"]};
+}}
+QPushButton#compactTool {{
+    padding: 5px 11px; border-radius: 7px; font-size: 9.5pt;
+}}
 
 /* Inmatningar */
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox {{
-    border: 1px solid #C7D3E0; border-radius: 7px;
-    padding: 6px 10px; background: white;
+    border: 1px solid {pal["input_border"]}; border-radius: 7px;
+    padding: 6px 10px; background: {pal["input_bg"]}; color: {pal["fg"]};
 }}
-QSpinBox:hover, QComboBox:hover {{ border-color: {PRIMARY_LIGHT}; }}
+QSpinBox:hover, QComboBox:hover {{ border-color: {pal["btn_hover_border"]}; }}
 QSpinBox:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus {{
     border-color: {ACCENT};
 }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox QAbstractItemView {{
-    background: white; border: 1px solid #DCE3EB;
-    selection-background-color: #FDEBD2; selection-color: {PRIMARY};
+    background: {pal["card_bg"]}; color: {pal["fg"]};
+    border: 1px solid {pal["card_border"]};
+    selection-background-color: {pal["sel_bg"]}; selection-color: {pal["sel_fg"]};
     padding: 4px; outline: none;
 }}
 QSpinBox::up-button, QSpinBox::down-button {{ width: 0; border: none; }}
 
 /* Kryssrutor/radioknappar — extra vertikal luft */
-QCheckBox, QRadioButton {{ spacing: 9px; padding: 2px 0; }}
+QCheckBox, QRadioButton {{ spacing: 9px; padding: 2px 0; color: {pal["fg"]}; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px; }}
-QCheckBox::indicator {{ border: 1.5px solid #9FB0C2; border-radius: 4px; background: white; }}
-QRadioButton::indicator {{ border: 1.5px solid #9FB0C2; border-radius: 8px; background: white; }}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {PRIMARY_LIGHT}; }}
+QCheckBox::indicator {{
+    border: 1.5px solid {pal["check_border"]}; border-radius: 4px;
+    background: {pal["input_bg"]};
+}}
+QRadioButton::indicator {{
+    border: 1.5px solid {pal["check_border"]}; border-radius: 8px;
+    background: {pal["input_bg"]};
+}}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
+    border-color: {pal["btn_hover_border"]};
+}}
 QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
     background: {ACCENT}; border-color: {ACCENT};
 }}
 
 /* Tabell */
 QTableWidget {{
-    gridline-color: #EDF1F5; border: 1px solid #E1E8F0;
-    background: white; border-radius: 8px;
-    alternate-background-color: #F8FAFC;
+    gridline-color: {pal["table_grid"]}; border: 1px solid {pal["card_border"]};
+    background: {pal["card_bg"]}; border-radius: 8px;
+    alternate-background-color: {pal["table_alt"]}; color: {pal["fg"]};
 }}
 QHeaderView::section {{
-    background: #EEF3F8; color: #34506E; padding: 8px 10px;
-    border: 0; border-right: 1px solid #DCE3EB; font-weight: 600;
+    background: {pal["hdr_bg"]}; color: {pal["hdr_fg"]}; padding: 8px 10px;
+    border: 0; border-right: 1px solid {pal["card_border"]}; font-weight: 600;
 }}
 
 /* Menyer */
-QMenuBar {{ background: white; padding: 2px 6px; }}
+QMenuBar {{ background: {pal["menu_bg"]}; color: {pal["fg"]}; padding: 2px 6px; }}
 QMenuBar::item {{ padding: 6px 12px; border-radius: 6px; }}
-QMenuBar::item:selected {{ background: #EEF3F8; }}
-QMenu {{ background: white; border: 1px solid #DCE3EB; padding: 6px; }}
+QMenuBar::item:selected {{ background: {pal["menu_hover"]}; }}
+QMenu {{
+    background: {pal["menu_bg"]}; color: {pal["fg"]};
+    border: 1px solid {pal["card_border"]}; padding: 6px;
+}}
 QMenu::item {{ padding: 7px 26px; border-radius: 6px; }}
-QMenu::item:selected {{ background: #EEF3F8; color: {PRIMARY}; }}
-QMenu::separator {{ height: 1px; background: #E7EDF3; margin: 5px 8px; }}
+QMenu::item:selected {{ background: {pal["menu_hover"]}; color: {pal["heading"]}; }}
+QMenu::separator {{ height: 1px; background: {pal["menu_sep"]}; margin: 5px 8px; }}
 
 /* Scrollbar — smal, modern */
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: #B9C6D4; border-radius: 4px; min-height: 32px; }}
+QScrollBar::handle:vertical {{
+    background: {pal["scroll_handle"]}; border-radius: 4px; min-height: 32px;
+}}
 QScrollBar::handle:vertical:hover {{ background: {PRIMARY_LIGHT}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar:horizontal {{ background: transparent; height: 8px; margin: 2px; }}
-QScrollBar::handle:horizontal {{ background: #B9C6D4; border-radius: 4px; min-width: 32px; }}
+QScrollBar::handle:horizontal {{
+    background: {pal["scroll_handle"]}; border-radius: 4px; min-width: 32px;
+}}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 
-QSplitter::handle {{ background: #E6EEF6; border-radius: 3px; }}
+QSplitter::handle {{ background: {pal["splitter"]}; border-radius: 3px; }}
 QSplitter::handle:hover {{ background: {ACCENT}; }}
-QStatusBar {{ background: white; border-top: 1px solid #E1E8F0; color: #6B7A8C; font-size: 8.5pt; }}
+QStatusBar {{
+    background: {pal["status_bg"]}; border-top: 1px solid {pal["card_border"]};
+    color: {pal["muted"]}; font-size: 8.5pt;
+}}
 QToolTip {{
     background: {PRIMARY}; color: white; border: none;
     padding: 6px 10px; border-radius: 6px; font-size: 9pt;
@@ -813,15 +1004,15 @@ QToolTip {{
 
 /* Listor/träd (v1.15.0 §11 tydlighet): högre rader, tydlig markering */
 QListWidget, QTreeWidget {{
-    background: white; border: 1px solid #E1E8F0; border-radius: 6px;
-    outline: none;
+    background: {pal["card_bg"]}; border: 1px solid {pal["card_border"]};
+    border-radius: 6px; outline: none; color: {pal["fg"]};
 }}
 QListWidget::item, QTreeWidget::item {{
     min-height: 26px; padding: 2px 6px; border-radius: 4px;
 }}
-QListWidget::item:hover, QTreeWidget::item:hover {{ background: #F4F8FC; }}
+QListWidget::item:hover, QTreeWidget::item:hover {{ background: {pal["btn_hover_bg"]}; }}
 QListWidget::item:selected, QTreeWidget::item:selected {{
-    background: #FDEBD2; color: {PRIMARY};
+    background: {pal["sel_bg"]}; color: {pal["sel_fg"]};
 }}
 """
 
@@ -875,6 +1066,7 @@ class MainWindow(QMainWindow):
 
         self.label_rows: List[tuple] = []   # (QCheckBox, QPlainTextEdit)
         self.label_back_editors: List[QPlainTextEdit] = []
+        self._undo_rows_snapshot: Optional[List[tuple]] = None
         self._upd_thread: Optional[threading.Thread] = None
         # v1.15.0 (§11 energi): avstaggerad sparning av panel-bredder —
         # ingen disk-skrivning vid VARJE pixeldrag, bara 400 ms efter sista.
@@ -888,8 +1080,12 @@ class MainWindow(QMainWindow):
         self.tray = None                    # QSystemTrayIcon (om tillgänglig)
         self._tray_notice_shown = False
         self._is_restarting = False
-        global CURRENT_LANGUAGE
+        global CURRENT_LANGUAGE, CURRENT_THEME
         CURRENT_LANGUAGE = str(self.saved.get("gui_language", "sv")) or "sv"
+        saved_theme = str(self.saved.get("ui_theme", "light")) or "light"
+        CURRENT_THEME = (
+            saved_theme if saved_theme in VALID_THEMES else "light"
+        )
 
         # ── Flikar ───────────────────────────────────────
         self.tabs = QTabWidget()
@@ -1062,6 +1258,19 @@ class MainWindow(QMainWindow):
             lambda: self._switch_language("en")
         )
 
+        # Tema (v1.21.0) — Ljust / Mjukt kontorstema / Mörkt tema (live)
+        theme_menu = help_menu.addMenu("🌓 Tema / Theme")
+        self.theme_actions: dict = {}
+        for t_code, t_label_sv in THEME_LABELS_SV.items():
+            t_act = QAction(t_label_sv, self)
+            t_act.setCheckable(True)
+            t_act.setChecked(CURRENT_THEME == t_code)
+            t_act.triggered.connect(
+                lambda _checked=False, tc=t_code: self._switch_theme(tc)
+            )
+            theme_menu.addAction(t_act)
+            self.theme_actions[t_code] = t_act
+
         help_menu.addSeparator()
         support_menu = help_menu.addMenu("💖 Stöd Pärmetikett Generator…")
         self._fill_support_menu(support_menu)
@@ -1104,6 +1313,14 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         support = menu.addMenu("💖 Stöd Pärmetikett Generator…")
         self._fill_support_menu(support)
+        theme_ctx = menu.addMenu("🌓 Tema / Theme")
+        for t_code, t_label_sv in THEME_LABELS_SV.items():
+            c_act = theme_ctx.addAction(tr_text(t_label_sv))
+            c_act.setCheckable(True)
+            c_act.setChecked(CURRENT_THEME == t_code)
+            c_act.triggered.connect(
+                lambda _checked=False, tc=t_code: self._switch_theme(tc)
+            )
         menu.addSeparator()
         copy_logs_ctx = menu.addAction("📋 Kopiera dagens loggar")
         copy_logs_ctx.triggered.connect(self.copy_all_logs_clicked)
@@ -1194,6 +1411,38 @@ class MainWindow(QMainWindow):
         self.act_lang_en.setChecked(lang == "en")
         self._update_verifikat_info()
         LoggModule.logg.log_app(f"GUI-språk ändrat: {lang}")
+
+    def _switch_theme(self, theme: str) -> None:
+        """Byter gränssnittstema live ('light' | 'office' | 'dark')."""
+        global CURRENT_THEME
+        if theme not in VALID_THEMES:
+            return
+        CURRENT_THEME = theme
+        self.saved["ui_theme"] = theme
+        app_inst = QApplication.instance()
+        if app_inst is not None:
+            app_inst.setStyleSheet(build_qss(theme))
+        for code, act in getattr(self, "theme_actions", {}).items():
+            act.blockSignals(True)
+            act.setChecked(code == theme)
+            act.blockSignals(False)
+        combo = getattr(self, "theme_combo", None)
+        if combo is not None:
+            idx = combo.findData(theme)
+            if idx >= 0 and combo.currentIndex() != idx:
+                combo.blockSignals(True)
+                combo.setCurrentIndex(idx)
+                combo.blockSignals(False)
+        _apply_vector_icons(self)
+        self.save_settings()
+        LoggModule.logg.log_app(f"Tema ändrat: {theme}")
+
+    def cycle_theme_clicked(self) -> None:
+        """Växlar snabbt mellan Ljust -> Mjukt kontorstema -> Mörkt tema."""
+        order = list(VALID_THEMES)
+        cur_idx = order.index(CURRENT_THEME) if CURRENT_THEME in order else 0
+        next_theme = order[(cur_idx + 1) % len(order)]
+        self._switch_theme(next_theme)
 
     # ──────────────────────────────────────────────────────
     # SKRIVBORDSGENVÄG (§9) — starta utan terminal
@@ -1326,20 +1575,27 @@ class MainWindow(QMainWindow):
         left_v.setContentsMargins(6, 6, 12, 10)
         left_v.setSpacing(10)
 
-        # ── Logotyp-header (v1.17.0: HiDPI-skarp logotyp i appen) ──
+        # ── Logotyp-header + snabb temaväxlare ──────────
+        header_row = QHBoxLayout()
+        header_row.setSpacing(10)
         header_pix = _brand_pixmap_hidpi(44)
         if header_pix is not None:
-            header_row = QHBoxLayout()
-            header_row.setSpacing(10)
             brand = QLabel()
             brand.setPixmap(header_pix)
             brand.setFixedSize(44, 44)
             header_row.addWidget(brand)
-            name = QLabel("Pärmetikett Generator")
-            name.setObjectName("h1")
-            header_row.addWidget(name)
-            header_row.addStretch(1)
-            left_v.addLayout(header_row)
+        name = QLabel("Pärmetikett Generator")
+        name.setObjectName("h1")
+        header_row.addWidget(name)
+        header_row.addStretch(1)
+        theme_quick_btn = QPushButton("🌓 Tema")
+        theme_quick_btn.setObjectName("compactTool")
+        theme_quick_btn.setToolTip(
+            "Växla mellan Ljust tema, Mjukt kontorstema och Mörkt tema"
+        )
+        theme_quick_btn.clicked.connect(self.cycle_theme_clicked)
+        header_row.addWidget(theme_quick_btn)
+        left_v.addLayout(header_row)
 
         left_scroll.setWidget(left)
         layout.addWidget(left_scroll)
@@ -1412,27 +1668,6 @@ class MainWindow(QMainWindow):
         folder_clear_row.addWidget(clear)
         logo_v.addLayout(folder_clear_row)
 
-        export_vec = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
-        export_vec.setToolTip(
-            "Sparar redigerbara vektororiginal för tryck (SVG med lager + "
-            "äkta CMYK-PDF med skärmärken) i export-mappen."
-        )
-        export_vec.clicked.connect(self.export_print_vector_logo)
-        logo_v.addWidget(export_vec)
-
-        self.inkscape_btn = QPushButton("🔗 Koppla Inkscape")
-        self.inkscape_btn.setToolTip(
-            "Koppla din Inkscape-installation (valfri). Hittas ej: välj "
-            "inkscape.exe manuellt. Kopplad Inkscape används FÖRST vid "
-            "SVG/EPS-konvertering."
-        )
-        self.inkscape_btn.clicked.connect(self.toggle_inkscape_link)
-        logo_v.addWidget(self.inkscape_btn)
-        self.inkscape_label = QLabel()
-        self.inkscape_label.setObjectName("muted")
-        self.inkscape_label.setWordWrap(True)
-        logo_v.addWidget(self.inkscape_label)
-
         self.logo_label = QLabel("Ingen logotyp vald")
         self.logo_label.setObjectName("muted")
         self.logo_label.setWordWrap(True)
@@ -1448,6 +1683,47 @@ class MainWindow(QMainWindow):
         top_row.addWidget(self.logo_top_spin)
         top_row.addStretch(1)
         logo_v.addLayout(top_row)
+
+        # #2 (v1.21.0): Hopfällbar Avancerat-del i Logotyp-kortet
+        adv_open = bool(self.saved.get("logo_advanced_open", False))
+        self.logo_adv_toggle_btn = QPushButton(
+            "▾ Avancerade vektorverktyg"
+            if adv_open else "▸ Avancerade vektorverktyg"
+        )
+        self.logo_adv_toggle_btn.setObjectName("subtleToggle")
+        self.logo_adv_toggle_btn.setToolTip(
+            "Fäll ut/in verktyg för tryckvektor-export (SVG + CMYK-PDF) "
+            "och valfri Inkscape-koppling."
+        )
+        self.logo_adv_toggle_btn.clicked.connect(self._toggle_logo_advanced)
+        logo_v.addWidget(self.logo_adv_toggle_btn)
+
+        self.logo_advanced_container = QWidget()
+        adv_v = QVBoxLayout(self.logo_advanced_container)
+        adv_v.setContentsMargins(0, 4, 0, 0)
+        adv_v.setSpacing(6)
+        export_vec = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        export_vec.setToolTip(
+            "Sparar redigerbara vektororiginal för tryck (SVG med lager + "
+            "äkta CMYK-PDF med skärmärken) i export-mappen."
+        )
+        export_vec.clicked.connect(self.export_print_vector_logo)
+        adv_v.addWidget(export_vec)
+
+        self.inkscape_btn = QPushButton("🔗 Koppla Inkscape")
+        self.inkscape_btn.setToolTip(
+            "Koppla din Inkscape-installation (valfri). Hittas ej: välj "
+            "inkscape.exe manuellt. Kopplad Inkscape används FÖRST vid "
+            "SVG/EPS-konvertering."
+        )
+        self.inkscape_btn.clicked.connect(self.toggle_inkscape_link)
+        adv_v.addWidget(self.inkscape_btn)
+        self.inkscape_label = QLabel()
+        self.inkscape_label.setObjectName("muted")
+        self.inkscape_label.setWordWrap(True)
+        adv_v.addWidget(self.inkscape_label)
+        self.logo_advanced_container.setVisible(adv_open)
+        logo_v.addWidget(self.logo_advanced_container)
         left_v.addWidget(logo_box)
         self._refresh_logo_label()
 
@@ -1599,11 +1875,55 @@ class MainWindow(QMainWindow):
         rows_card.setObjectName("rowsCard")
         rows_card_v = QVBoxLayout(rows_card)
         rows_card_v.setContentsMargins(14, 12, 14, 12)
+        rows_card_v.setSpacing(10)
+
+        # #3 (v1.21.0): Snabbverktyg ovanför etikettradrna
+        rows_toolbar = QHBoxLayout()
+        rows_toolbar.setSpacing(8)
+        sel_all_btn = QPushButton("☑ Markera alla")
+        sel_all_btn.setObjectName("compactTool")
+        sel_all_btn.setToolTip("Kryssar för alla etikettrader")
+        sel_all_btn.clicked.connect(self.select_all_label_rows)
+        rows_toolbar.addWidget(sel_all_btn)
+
+        desel_all_btn = QPushButton("☐ Avmarkera alla")
+        desel_all_btn.setObjectName("compactTool")
+        desel_all_btn.setToolTip("Avmarkerar alla etikettrader")
+        desel_all_btn.clicked.connect(self.deselect_all_label_rows)
+        rows_toolbar.addWidget(desel_all_btn)
+
+        paste_list_btn = QPushButton("📋 Klistra in lista")
+        paste_list_btn.setObjectName("compactTool")
+        paste_list_btn.setToolTip(
+            "Klistrar in flerradig lista ur urklipp och fördelar raderna "
+            "automatiskt till Etikett 1..N (2 tabb-kolumner fyller även baksidan)."
+        )
+        paste_list_btn.clicked.connect(self.paste_multiline_into_rows)
+        rows_toolbar.addWidget(paste_list_btn)
+
+        rows_toolbar.addStretch(1)
+
+        clear_rows_btn = QPushButton("🗑 Rensa rader")
+        clear_rows_btn.setObjectName("compactTool")
+        clear_rows_btn.setToolTip("Tömmer alla etikettrader (kan ångras)")
+        clear_rows_btn.clicked.connect(self.clear_all_label_rows_text)
+        rows_toolbar.addWidget(clear_rows_btn)
+
+        self.undo_rows_btn = QPushButton("↩ Ångra")
+        self.undo_rows_btn.setObjectName("compactTool")
+        self.undo_rows_btn.setEnabled(False)
+        self.undo_rows_btn.setToolTip(
+            "Återställer etikettradrna före senaste rensning eller inklistring"
+        )
+        self.undo_rows_btn.clicked.connect(self.undo_label_rows_change)
+        rows_toolbar.addWidget(self.undo_rows_btn)
+        rows_card_v.addLayout(rows_toolbar)
+
         rows_scroll = QScrollArea()
         rows_scroll.setWidgetResizable(True)
         rows_scroll.setFrameShape(QFrame.NoFrame)
         self.rows_container = QWidget()
-        self.rows_container.setStyleSheet("background: white;")
+        self.rows_container.setObjectName("rowsContainer")
         self.rows_layout = QVBoxLayout(self.rows_container)
         self.rows_layout.setContentsMargins(2, 2, 6, 2)
         self.rows_layout.setSpacing(10)
@@ -1775,6 +2095,24 @@ class MainWindow(QMainWindow):
         )
         app_v.addWidget(self.start_minimized_check)
 
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(8)
+        theme_row.addWidget(QLabel("Tema:"))
+        self.theme_combo = ParmComboBox()
+        for t_code, t_label_sv in THEME_LABELS_SV.items():
+            self.theme_combo.addItem(tr_text(t_label_sv), t_code)
+        init_t_idx = self.theme_combo.findData(CURRENT_THEME)
+        if init_t_idx >= 0:
+            self.theme_combo.setCurrentIndex(init_t_idx)
+        self.theme_combo.currentIndexChanged.connect(
+            lambda _idx: self._switch_theme(
+                str(self.theme_combo.currentData() or "light")
+            )
+        )
+        theme_row.addWidget(self.theme_combo)
+        theme_row.addStretch(1)
+        app_v.addLayout(theme_row)
+
         logg_row = QHBoxLayout()
         logg_row.setSpacing(8)
         logg_row.addWidget(QLabel("Spara dagliga loggar (dagar):"))
@@ -1932,10 +2270,7 @@ class MainWindow(QMainWindow):
 
         help_view = QPlainTextEdit()
         help_view.setReadOnly(True)
-        help_view.setStyleSheet(
-            "QPlainTextEdit { padding: 14px 18px; border-radius: 10px; "
-            "background: white; border: 1px solid #DCE5EF; }"
-        )
+        help_view.setObjectName("helpView")
         self.help_view = help_view   # språkbyte uppdaterar via apply_language
         help_view.setPlainText(build_help_text())
         layout.addWidget(help_view, 1)
@@ -2265,6 +2600,120 @@ class MainWindow(QMainWindow):
                 pairs.append((front, back))
         return pairs
 
+    def _toggle_logo_advanced(self) -> None:
+        """Fäller ut/in den avancerade delen i Logotyp-kortet (#2, v1.21.0)."""
+        container = getattr(self, "logo_advanced_container", None)
+        btn = getattr(self, "logo_adv_toggle_btn", None)
+        if container is None or btn is None:
+            return
+        new_open = container.isHidden()
+        container.setVisible(new_open)
+        sv_label = (
+            "▾ Avancerade vektorverktyg"
+            if new_open else "▸ Avancerade vektorverktyg"
+        )
+        btn.setProperty("i18n_sv", sv_label)
+        btn.setText(tr_text(sv_label))
+        self.saved["logo_advanced_open"] = new_open
+        self.save_settings()
+
+    def _capture_rows_snapshot(self) -> None:
+        """Sparar nuvarande etikettrader för 1-klicks Ångra."""
+        snap: List[tuple] = []
+        for idx, (cb, ed) in enumerate(self.label_rows):
+            back_txt = (
+                self.label_back_editors[idx].toPlainText()
+                if idx < len(self.label_back_editors) else ""
+            )
+            snap.append((cb.isChecked(), ed.toPlainText(), back_txt))
+        self._undo_rows_snapshot = snap
+        undo_btn = getattr(self, "undo_rows_btn", None)
+        if undo_btn is not None:
+            undo_btn.setEnabled(bool(snap))
+
+    def select_all_label_rows(self) -> None:
+        """Kryssar för alla etikettrader (#3, v1.21.0)."""
+        for cb, _ed in self.label_rows:
+            cb.setChecked(True)
+
+    def deselect_all_label_rows(self) -> None:
+        """Avmarkerar alla etikettrader (#3, v1.21.0)."""
+        for cb, _ed in self.label_rows:
+            cb.setChecked(False)
+
+    def clear_all_label_rows_text(self) -> None:
+        """Tömmer alla etikettrader med Ångra-stöd (#3, v1.21.0)."""
+        has_any = any(
+            ed.toPlainText().strip() for _cb, ed in self.label_rows
+        ) or any(
+            bed.toPlainText().strip() for bed in self.label_back_editors
+        )
+        if not has_any:
+            return
+        self._capture_rows_snapshot()
+        for _cb, ed in self.label_rows:
+            ed.clear()
+        for bed in self.label_back_editors:
+            bed.clear()
+
+    def undo_label_rows_change(self) -> None:
+        """Återställer etikettradrna före senaste rensning/inklistring."""
+        snap = self._undo_rows_snapshot
+        if not snap:
+            return
+        is_index = self._label_type_value() == "index"
+        if not is_index and len(snap) != self.antal_spin.value():
+            self._sync_antal_spins(max(1, min(50, len(snap))))
+        for idx, (checked, front_txt, back_txt) in enumerate(snap):
+            if idx < len(self.label_rows):
+                cb, ed = self.label_rows[idx]
+                cb.setChecked(checked)
+                ed.setPlainText(front_txt)
+            if idx < len(self.label_back_editors):
+                self.label_back_editors[idx].setPlainText(back_txt)
+        self._undo_rows_snapshot = None
+        if getattr(self, "undo_rows_btn", None) is not None:
+            self.undo_rows_btn.setEnabled(False)
+
+    def paste_multiline_into_rows(self) -> None:
+        """Klistrar in flerradig lista ur urklipp direkt i Etikett 1..N (#3)."""
+        clip = QApplication.clipboard()
+        raw = clip.text() if clip is not None else ""
+        is_index = self._label_type_value() == "index"
+        cap = 12 if is_index else 50
+        pairs = GuiHelpersModule.split_clipboard_into_label_rows(
+            raw, max_rows=cap
+        )
+        if not pairs:
+            QMessageBox.information(
+                self,
+                "Urklipp är tomt",
+                "Kopiera först en eller flera rader text (t.ex. från Excel "
+                "eller Anteckningar) och klicka sedan på '📋 Klistra in lista'.",
+            )
+            return
+
+        self._capture_rows_snapshot()
+        if not is_index and len(pairs) > self.antal_spin.value():
+            self._sync_antal_spins(len(pairs))
+        if not is_index and len(pairs) >= 2:
+            self.multi_label_check.setChecked(True)
+        if not is_index and any(back for _front, back in pairs):
+            self._on_duplex_toggled(True)
+
+        for idx, (front_txt, back_txt) in enumerate(pairs):
+            if idx < len(self.label_rows):
+                cb, ed = self.label_rows[idx]
+                cb.setChecked(True)
+                ed.setPlainText(front_txt)
+            if back_txt and idx < len(self.label_back_editors):
+                self.label_back_editors[idx].setPlainText(back_txt)
+
+        LoggModule.logg.log_app(
+            f"Klistrade in {len(pairs)} etikettrad(er) från urklipp",
+            kategori="PDF",
+        )
+
     def add_label_hotkey(self) -> None:
         """Ctrl+N lägger till ett etikettfält (max 50)."""
         if self._label_type_value() == "index":
@@ -2302,6 +2751,12 @@ class MainWindow(QMainWindow):
             "minimize_to_tray": self.tray_checkbox.isChecked(),
             "separate_row_pdfs": self.separate_rows_check.isChecked(),
             "duplex_backside": self.duplex_check.isChecked(),
+            "logo_advanced_open": (
+                not self.logo_advanced_container.isHidden()
+                if getattr(self, "logo_advanced_container", None) is not None
+                else bool(self.saved.get("logo_advanced_open", False))
+            ),
+            "ui_theme": CURRENT_THEME,
             "start_minimized": self.start_minimized_check.isChecked(),
             "log_retention_days": self.log_retention_spin.value(),
             "inkscape_path": LogoModule.get_preferred_inkscape(),
@@ -3019,6 +3474,15 @@ class MainWindow(QMainWindow):
         )
         self._update_inkscape_status()
         self._refresh_logo_combo()
+        restored_theme = str(self.saved.get("ui_theme", "light") or "light")
+        if restored_theme in VALID_THEMES:
+            self._switch_theme(restored_theme)
+        adv_open = bool(self.saved.get("logo_advanced_open", False))
+        if (
+            getattr(self, "logo_advanced_container", None) is not None
+            and (not self.logo_advanced_container.isHidden()) != adv_open
+        ):
+            self._toggle_logo_advanced()
         restored_logo = str(self.saved.get("last_logo_path", "") or "")
         if restored_logo and Path(restored_logo).is_file():
             self._load_logo_from_path(Path(restored_logo), show_errors=False)
@@ -3842,7 +4306,7 @@ class MainWindow(QMainWindow):
 
 def main() -> None:
     """Startar Pärmetikett Generator (Qt6)."""
-    global CURRENT_LANGUAGE
+    global CURRENT_LANGUAGE, CURRENT_THEME
     # v1.18.0: global kraschsköld + komplett lokal självläkning vid start
     SjalvlakningModule.install_crash_shield(log=LoggModule.logg)
     SjalvlakningModule.heal_startup(APP_ROOT, log=LoggModule.logg)
@@ -3861,6 +4325,8 @@ def main() -> None:
     SettingsModule.diagnose_settings()
     saved = SettingsModule.load_settings()
     CURRENT_LANGUAGE = str(saved.get("gui_language", "sv")) or "sv"
+    init_theme = str(saved.get("ui_theme", "light")) or "light"
+    CURRENT_THEME = init_theme if init_theme in VALID_THEMES else "light"
     # Windows aktivitetsfält: visa appens egen skarpa ikon (ej pythonw)
     SkarmModule.set_windows_app_id()
     # §11 skärpa (v1.15.0): skala 1:1 mot skärmens DPI (ingen avrundning
@@ -3870,7 +4336,7 @@ def main() -> None:
     )
     app = QApplication(sys.argv)
     app.setApplicationName("Pärmetikett Generator")
-    app.setStyleSheet(build_qss())
+    app.setStyleSheet(build_qss(CURRENT_THEME))
     app_qicon = _build_app_qicon()
     if not app_qicon.isNull():
         app.setWindowIcon(app_qicon)
