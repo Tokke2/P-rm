@@ -5,10 +5,24 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.37 — Sammanslagen & uppdaterad
+  Specifikation v7.38 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.38 — ÄNDRINGAR (2026-12-04, v1.19.3 — Kopiera endast & alla dagens loggar)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARPRECISERING: "knapp i appen/adminpanelen för att kopiera all text i
+    loggarna för enkel och snabb felsökning - endast dagens loggar, alla dagens":
+    - Script/loggar.py: LogManager.format_todays_logs_text() kopierar ENDAST
+      dagens loggar och ALLA dagens loggar (dagens aktiva fel ur fel_log.jsonl
+      + samtliga loggrader från idag sammanslagna utan dubletter ur
+      dagar/<idag>.jsonl och app_log.jsonl, helt ofiltrerat; noll arkiv/gårdagsdata).
+      format_all_logs_text() behålls som bakåtkompatibel wrapper (§4).
+    - GUI (folder.py) & ikoner (Script/ikoner.py): knappen heter nu tydligt
+      "📋 Kopiera dagens loggar" ("📋 Copy today's logs", Ctrl+Shift+C) på
+      Loggar, i adminpanelen (Inställningar → App & system), på Hjälp samt i
+      menyn Hjälp & Stöd.
+-->
   v7.37 — ÄNDRINGAR (2026-12-04, v1.19.2 — 100 % säker omstart vid uppdatering & autostart)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARBEGÄRAN: "säkerhetsställ 100 % fungerande automatisk omstart vid

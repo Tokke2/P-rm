@@ -369,6 +369,7 @@ TEXT_TO_ICON: Dict[str, str] = {
     "⬇️ Sök uppdatering": "update_download",
     "🩺 Självläkning & kontrollera filer": "shield_heal",
     "📋 Skapa diagnostikrapport": "diagnostics",
+    "📋 Kopiera dagens loggar": "copy_logs",
     "📋 Kopiera alla loggar": "copy_logs",
     "📦 Säkerhetskopiera lokal data (ZIP)": "backup_zip",
     "📥 Återställ lokal backup (ZIP)…": "restore_zip",

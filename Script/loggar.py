@@ -342,65 +342,77 @@ class LogManager:
             lines.append(f"{ts}  [{level}]{prefix}  {message}")
         return "\n".join(lines) + "\n"
 
-    def format_all_logs_text(
+    def format_todays_logs_text(
         self,
         *,
-        selected_day: Optional[str] = None,
+        today: Optional[str] = None,
         app_version: str = "",
-        filter_level: Optional[str] = None,
-        search_query: Optional[str] = None,
         redact_paths: bool = True,
     ) -> str:
-        """Samlar ALL text ur loggarna i ett kopieringsklart felsökningsblock.
+        """Samlar ALLA dagens loggar — och ENDAST dagens loggar — som text.
 
         Innehåller:
-          1. Huvud med tidsstämpel, appversion, Python/OS och översikt
-          2. Aktiva fel ur felloggen (fel_log.jsonl)
-          3. Ev. aktivt filtrerad vy (om nivå-/sökfilter är valt i GUI:t)
-          4. Vald daglogg (och dagens daglogg om en annan dag är vald)
-          5. Live-applogg (app_log.jsonl)
-          6. Arkiverade loggar (Loggar/arkiv/*.jsonl, 7-dagarsfönster)
+          1. Huvud med datum, tidpunkt, appversion och Python/OS
+          2. Dagens aktiva fel ur felloggen (fel_log.jsonl med dagens datum)
+          3. Samtliga loggrader från idag (dagar/<idag>.jsonl sammanslagen
+             utan dubletter med dagens rader i app_log.jsonl), helt ofiltrerat
 
+        Inga gårdagsloggar, äldre dagloggar eller arkivfiler tas med.
         När *redact_paths* är True (standard) saneras användarsökvägar
-        (C:\\Users\\…, /home/…) automatiskt så texten tryggt kan klistras in
-        vid support och felsökning.
+        (C:\\Users\\…, /home/…) automatiskt inför felsökning.
         """
         import platform
         import sys as _sys
 
         with self._lock:
             now_str = _now_stamp()
-            today = now_str[:10]
-            day = (selected_day or today).strip() or today
+            target_day = (today or now_str[:10]).strip()[:10]
 
-            fel_entries = self._read(self.fel_path)
-            app_entries = self._read(self.app_path)
-            day_entries = self._read(self.day_file_path(day))
-            today_entries = (
-                self._read(self.day_file_path(today)) if day != today else []
+            todays_active_errors = [
+                entry for entry in self._read(self.fel_path)
+                if _date_of(str(entry.get("ts", ""))) == target_day
+            ]
+
+            raw_day_entries = [
+                entry for entry in self._read(self.day_file_path(target_day))
+                if _date_of(str(entry.get("ts", target_day))) == target_day
+            ]
+            raw_app_today = [
+                entry for entry in self._read(self.app_path)
+                if _date_of(str(entry.get("ts", ""))) == target_day
+            ]
+
+        # Slå ihop dagens daglogg + dagens apploggrader utan dubletter
+        merged_today: List[Dict[str, Any]] = []
+        seen_keys = set()
+        for entry in (*raw_day_entries, *raw_app_today):
+            key = (
+                str(entry.get("ts", "")),
+                str(entry.get("nivå", "INFO")),
+                str(entry.get("kategori", "")),
+                str(entry.get("meddelande", "")),
             )
-            archive_files = sorted(
-                self.arkiv_dir.glob("*.jsonl"), reverse=True
-            )
-            all_days = self.list_days()
+            if key not in seen_keys:
+                seen_keys.add(key)
+                merged_today.append(entry)
+        merged_today.sort(key=lambda item: str(item.get("ts", "")))
 
         ver_label = f"v{app_version.lstrip('v')}" if app_version else "okänd"
         lines: List[str] = [
-            "=== PÄRMETIKETT GENERATOR — SAMLADE LOGGAR FÖR FELSÖKNING ===",
-            f"Kopierad: {now_str}",
+            f"=== PÄRMETIKETT GENERATOR — DAGENS LOGGAR ({target_day}) ===",
+            f"Kopierad: {now_str}  |  Endast dagens loggar ({target_day})",
             f"Version: {ver_label}  |  Python: {_sys.version.split()[0]} "
             f"({platform.system()} {platform.release()})",
-            f"Översikt: {len(fel_entries)} aktiva fel · "
-            f"{len(day_entries)} rader i daglogg ({day}) · "
-            f"{len(app_entries)} rader i live-applogg · "
-            f"{len(all_days)} sparade dagloggar · "
-            f"{len(archive_files)} arkivfiler",
+            f"Översikt idag ({target_day}): "
+            f"{len(todays_active_errors)} aktiva fel idag · "
+            f"{len(merged_today)} loggrader totalt idag",
             "=" * 64,
             "",
-            f"=== 1. AKTIVA FEL (felloggen) — {len(fel_entries)} st ===",
+            f"=== 1. DAGENS AKTIVA FEL ({target_day}) "
+            f"— {len(todays_active_errors)} st ===",
         ]
-        if fel_entries:
-            for item in fel_entries:
+        if todays_active_errors:
+            for item in todays_active_errors:
                 ts = str(item.get("ts", ""))
                 kod = str(item.get("kod", "?"))
                 niv = str(item.get("nivå", "FEL"))
@@ -408,79 +420,24 @@ class LogManager:
                 msg = str(item.get("meddelande", ""))
                 lines.append(f"{ts}  [{niv}] [{kod}] (×{antal})  {msg}")
         else:
-            lines.append("Inga aktiva fel.")
+            lines.append("Inga aktiva fel idag.")
 
-        has_filter = bool(
-            (filter_level and filter_level != "Alla")
-            or (search_query and search_query.strip())
-        )
-        if has_filter:
-            filtered = self.load_day(
-                day,
-                nivå=filter_level,
-                query=(search_query or "").strip() or None,
-            )
-            lines.extend([
-                "",
-                f"=== AKTUELLT FILTER (dag={day}, nivå={filter_level or 'Alla'}, "
-                f"sök={search_query or ''!r}) — {len(filtered)} rader ===",
-            ])
-            if filtered:
-                for entry in filtered:
-                    ts = str(entry.get("ts", ""))
-                    lvl = str(entry.get("nivå", "INFO"))
-                    kat = str(entry.get("kategori", ""))
-                    pref = f" [{kat}]" if kat else ""
-                    lines.append(
-                        f"{ts}  [{lvl}]{pref}  {entry.get('meddelande', '')}"
-                    )
-            else:
-                lines.append("Inga rader matchar filtret.")
-
-        def _append_entries_section(
-            heading: str, entries_list: List[Dict[str, Any]]
-        ) -> None:
-            lines.extend(["", f"=== {heading} — {len(entries_list)} rader ==="])
-            if not entries_list:
-                lines.append("(tom)")
-                return
-            for entry in entries_list:
+        lines.extend([
+            "",
+            f"=== 2. ALLA DAGENS LOGGRADER ({target_day}) "
+            f"— {len(merged_today)} rader ===",
+        ])
+        if merged_today:
+            for entry in merged_today:
                 ts = str(entry.get("ts", ""))
                 lvl = str(entry.get("nivå", "INFO"))
-                kat = str(entry.get("kategori", ""))
-                kod = str(entry.get("kod", ""))
-                tag = kat or kod
+                tag = str(entry.get("kategori") or entry.get("kod") or "")
                 pref = f" [{tag}]" if tag else ""
                 lines.append(
                     f"{ts}  [{lvl}]{pref}  {entry.get('meddelande', '')}"
                 )
-
-        _append_entries_section(f"2. DAGLOGG ({day})", day_entries)
-        if day != today:
-            _append_entries_section(
-                f"2b. DAGENS DAGLOGG ({today})", today_entries
-            )
-        _append_entries_section("3. LIVE-APPLOGG (app_log.jsonl)", app_entries)
-
-        lines.extend([
-            "",
-            f"=== 4. ARKIVERADE LOGGAR (senaste {RENSA_EFTER_DAGAR} dgr) "
-            f"— {len(archive_files)} fil(er) ===",
-        ])
-        if archive_files:
-            for apath in archive_files[:14]:
-                a_entries = self._read(apath)
-                lines.append(f"-- {apath.name} ({len(a_entries)} rader) --")
-                for entry in a_entries[-200:]:
-                    ts = str(entry.get("ts", ""))
-                    lvl = str(entry.get("nivå", "INFO"))
-                    tag = str(entry.get("kategori") or entry.get("kod") or "")
-                    pref = f" [{tag}]" if tag else ""
-                    lines.append(
-                        f"  {ts}  [{lvl}]{pref}  {entry.get('meddelande', '')}"
-                    )
         else:
-            lines.append("(inga arkivfiler)")
+            lines.append("Inga loggrader registrerade idag ännu.")
 
         full_text = "\n".join(lines) + "\n"
         if redact_paths:
@@ -490,6 +447,23 @@ class LogManager:
             except Exception:
                 return full_text
         return full_text
+
+    def format_all_logs_text(
+        self,
+        *,
+        selected_day: Optional[str] = None,
+        app_version: str = "",
+        filter_level: Optional[str] = None,
+        search_query: Optional[str] = None,
+        redact_paths: bool = True,
+    ) -> str:
+        """Bakåtkompatibel wrapper (§4): returnerar alltid alla dagens loggar
+        (endast idag), oavsett ev. GUI-filter eller äldre vald dag."""
+        del selected_day, filter_level, search_query
+        return self.format_todays_logs_text(
+            app_version=app_version,
+            redact_paths=redact_paths,
+        )
 
     def cleanup_days(self, days: int = DAG_RETENTION_DAGAR) -> List[str]:
         """Raderar dagliga loggfiler äldre än *days* dagar (default 90)."""

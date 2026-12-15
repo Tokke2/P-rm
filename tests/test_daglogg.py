@@ -167,72 +167,6 @@ class LayoutV112Tests(unittest.TestCase):
         # Logotypen syns i appen (40px ikon + namn överst i panelen)
         self.assertIn("app_logotyp_128.png", QT_SOURCE)
         self.assertIn("Pärmetikett Generator", QT_SOURCE)
-
-
-class KopieraAllaLoggarTests(unittest.TestCase):
-    """v1.19.1: enklicksknapp i appen/adminpanelen för att kopiera alla loggar."""
-
-    def test_format_all_logs_collects_errors_day_applog_and_archive(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            mgr = loggar.LogManager(Path(td) / "Loggar")
-            mgr.log_app("App startad utan problem", kategori="START")
-            mgr.log_app("Varning vid testkontroll", nivå="VARNING", kategori="TEST")
-            mgr.log_error("PDF_CREATE", "Kunde inte skriva till låst fil")
-            mgr._write(
-                mgr.arkiv_dir / "fel_log_2026-12-03.jsonl",
-                [{"ts": "2026-12-03 22:10:00", "nivå": "FEL", "kod": "OLD_ERR", "meddelande": "Gammalt arkiverat fel"}],
-            )
-
-            txt = mgr.format_all_logs_text(
-                app_version="1.19.1",
-                filter_level="VARNING",
-                search_query="testkontroll",
-            )
-            self.assertIn("SAMLADE LOGGAR FÖR FELSÖKNING", txt)
-            self.assertIn("v1.19.1", txt)
-            self.assertIn("1. AKTIVA FEL", txt)
-            self.assertIn("[PDF_CREATE]", txt)
-            self.assertIn("Kunde inte skriva till låst fil", txt)
-            self.assertIn("AKTUELLT FILTER", txt)
-            self.assertIn("Varning vid testkontroll", txt)
-            self.assertIn("2. DAGLOGG", txt)
-            self.assertIn("3. LIVE-APPLOGG", txt)
-            self.assertIn("App startad utan problem", txt)
-            self.assertIn("4. ARKIVERADE LOGGAR", txt)
-            self.assertIn("Gammalt arkiverat fel", txt)
-
-    def test_format_all_logs_redacts_home_paths_by_default(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            mgr = loggar.LogManager(Path(td) / "Loggar")
-            mgr.log_error(
-                "PATH_TEST",
-                r"Kunde inte läsa C:\Users\hemlig_anvandare\Documents\test.pdf "
-                "eller /home/hemlig_anvandare/test.pdf",
-            )
-            txt = mgr.format_all_logs_text(app_version="1.19.1")
-            self.assertNotIn("hemlig_anvandare", txt)
-
-    def test_copy_all_logs_wired_across_gui_and_admin_panel(self) -> None:
-        from Script import ikoner as IkonerModule
-
-        self.assertIn("copy_logs", IkonerModule.ICON_SVGS)
-        self.assertEqual(
-            IkonerModule.TEXT_TO_ICON.get("📋 Kopiera alla loggar"),
-            "copy_logs",
-        )
-        for fragment in (
-            "def copy_all_logs_clicked(self) -> None:",
-            "format_all_logs_text(",
-            "QApplication.clipboard()",
-            'setShortcut("Ctrl+Shift+C")',
-            '"📋 Kopiera alla loggar": "📋 Copy all logs"',
-        ):
-            self.assertIn(fragment, QT_SOURCE, fragment)
-        # Minst i i18n + meny + Inställningar (App & system) + Hjälp + Loggar
-        self.assertGreaterEqual(
-            QT_SOURCE.count("📋 Kopiera alla loggar"), 5
-        )
-
         self.assertIn("QPixmap(str(logo_file))", QT_SOURCE)
 
     def test_left_panel_resizable_not_fixed(self) -> None:
@@ -242,3 +176,112 @@ class KopieraAllaLoggarTests(unittest.TestCase):
     def test_splitter_handle_styled(self) -> None:
         self.assertIn("QSplitter::handle", QT_SOURCE)
         self.assertIn("QSplitter::handle:hover", QT_SOURCE)
+
+
+class KopieraDagensLoggarTests(unittest.TestCase):
+    """v1.19.3: kopiera ENDAST dagens loggar — och ALLA dagens loggar."""
+
+    def test_copies_only_todays_logs_and_all_of_todays_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            mgr = loggar.LogManager(Path(td) / "Loggar")
+            today = datetime.now().strftime("%Y-%m-%d")
+            yesterday = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+            # Dagens händelser + dagens fel
+            mgr.log_app("App startad idag", kategori="START")
+            mgr.log_app("Varning idag vid utskrift", nivå="VARNING", kategori="UTSKRIFT")
+            mgr.log_error("PDF_CREATE", "Kunde inte skriva till låst fil idag")
+            # Extra rad från idag som bara ligger i app_log.jsonl → ska också med!
+            app_rows = mgr._read(mgr.app_path)
+            app_rows.append({
+                "ts": f"{today} 23:59:01",
+                "nivå": "INFO",
+                "kategori": "EXTRA",
+                "meddelande": "Extra rad i live-applogg idag",
+            })
+            # Gårdagens rad i app_log.jsonl → får EJ komma med!
+            app_rows.insert(0, {
+                "ts": f"{yesterday} 21:00:00",
+                "nivå": "INFO",
+                "kategori": "IGAR",
+                "meddelande": "GARDAGENS_APPLOGG_SKA_EJ_MED",
+            })
+            mgr._write(mgr.app_path, app_rows)
+
+            # Gårdagens daglogg + gårdagens arkiv + gammalt fel i fel_log.jsonl → EJ med!
+            mgr._write(
+                mgr.day_file_path(yesterday),
+                [{"ts": f"{yesterday} 14:00:00", "nivå": "INFO", "meddelande": "GARDAGENS_DAGLOGG_SKA_EJ_MED"}],
+            )
+            mgr._write(
+                mgr.arkiv_dir / f"fel_log_{yesterday}.jsonl",
+                [{"ts": f"{yesterday} 22:10:00", "nivå": "FEL", "kod": "OLD_ERR", "meddelande": "ARKIVFEL_SKA_EJ_MED"}],
+            )
+            fel_rows = mgr._read(mgr.fel_path)
+            fel_rows.append({
+                "ts": f"{yesterday} 10:00:00",
+                "nivå": "FEL",
+                "kod": "YESTERDAY_ERR",
+                "antal": 2,
+                "meddelande": "GAMMALT_FEL_FRAN_IGAR_SKA_EJ_MED",
+            })
+            mgr._write(mgr.fel_path, fel_rows)
+
+            txt = mgr.format_todays_logs_text(app_version="1.19.3")
+            self.assertIn(f"DAGENS LOGGAR ({today})", txt)
+            self.assertIn("v1.19.3", txt)
+            # Alla dagens poster är med:
+            self.assertIn("App startad idag", txt)
+            self.assertIn("Varning idag vid utskrift", txt)
+            self.assertIn("[PDF_CREATE]", txt)
+            self.assertIn("Kunde inte skriva till låst fil idag", txt)
+            self.assertIn("Extra rad i live-applogg idag", txt)
+            # Noll dubbletter av samma händelse i logglistan:
+            self.assertEqual(txt.count("App startad idag"), 1)
+            # INGET från igår eller arkiv får finnas med:
+            self.assertNotIn("GARDAGENS_APPLOGG_SKA_EJ_MED", txt)
+            self.assertNotIn("GARDAGENS_DAGLOGG_SKA_EJ_MED", txt)
+            self.assertNotIn("ARKIVFEL_SKA_EJ_MED", txt)
+            self.assertNotIn("GAMMALT_FEL_FRAN_IGAR_SKA_EJ_MED", txt)
+            self.assertNotIn("ARKIVERADE LOGGAR", txt)
+
+            # Även bakåtkompatibel wrapper ignorerar äldre dag/filter och ger alla dagens:
+            txt_alias = mgr.format_all_logs_text(
+                selected_day=yesterday,
+                app_version="1.19.3",
+                filter_level="FEL",
+                search_query="inget_som_matchar",
+            )
+            self.assertIn("App startad idag", txt_alias)
+            self.assertNotIn("GARDAGENS_DAGLOGG_SKA_EJ_MED", txt_alias)
+
+    def test_format_todays_logs_redacts_home_paths_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            mgr = loggar.LogManager(Path(td) / "Loggar")
+            mgr.log_error(
+                "PATH_TEST",
+                r"Kunde inte läsa C:\Users\hemlig_anvandare\Documents\test.pdf "
+                "eller /home/hemlig_anvandare/test.pdf",
+            )
+            txt = mgr.format_todays_logs_text(app_version="1.19.3")
+            self.assertNotIn("hemlig_anvandare", txt)
+
+    def test_copy_todays_logs_wired_across_gui_and_admin_panel(self) -> None:
+        from Script import ikoner as IkonerModule
+
+        self.assertIn("copy_logs", IkonerModule.ICON_SVGS)
+        self.assertEqual(
+            IkonerModule.TEXT_TO_ICON.get("📋 Kopiera dagens loggar"),
+            "copy_logs",
+        )
+        for fragment in (
+            "def copy_all_logs_clicked(self) -> None:",
+            "format_todays_logs_text(",
+            "QApplication.clipboard()",
+            'setShortcut("Ctrl+Shift+C")',
+            '"📋 Kopiera dagens loggar": "📋 Copy today\'s logs"',
+        ):
+            self.assertIn(fragment, QT_SOURCE, fragment)
+        self.assertGreaterEqual(
+            QT_SOURCE.count("📋 Kopiera dagens loggar"), 5
+        )

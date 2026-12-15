@@ -170,6 +170,7 @@ _I18N: dict = {
         "📦 Back up local data (ZIP)",
     "📥 Återställ lokal backup (ZIP)…":
         "📥 Restore local backup (ZIP)…",
+    "📋 Kopiera dagens loggar": "📋 Copy today's logs",
     "📋 Kopiera alla loggar": "📋 Copy all logs",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
@@ -626,8 +627,8 @@ NYA FUNKTIONER:
   • Arkivindex (A4) med platskoder A1-01, A1-02 …
 
 LOGGAR (§8):
-  • '📋 Kopiera alla loggar' (Ctrl+Shift+C) på Loggar, Inställningar & Hjälp
-    kopierar all loggtext direkt till urklipp för snabb felsökning
+  • '📋 Kopiera dagens loggar' (Ctrl+Shift+C) på Loggar, Inställningar & Hjälp
+    kopierar ALLA dagens loggar (endast idag) direkt till urklipp för felsökning
   • Fellogg = alla AKTIVA fel; åtgärdade försvinner automatiskt
   • Manuell rensning (valda/alla) på Loggar-fliken
   • Gårdagens poster arkiveras; arkivet rensas efter 7 dagar
@@ -1020,7 +1021,7 @@ class MainWindow(QMainWindow):
         )
         act_shortcut.triggered.connect(self._create_desktop_shortcut)
 
-        act_copy_logs = help_menu.addAction("📋 Kopiera alla loggar")
+        act_copy_logs = help_menu.addAction("📋 Kopiera dagens loggar")
         act_copy_logs.setShortcut("Ctrl+Shift+C")
         act_copy_logs.triggered.connect(self.copy_all_logs_clicked)
 
@@ -1691,10 +1692,10 @@ class MainWindow(QMainWindow):
         )
         restore_btn.clicked.connect(self.restore_local_backup_clicked)
         backup_row.addWidget(restore_btn)
-        copy_logs_admin_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_admin_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_admin_btn.setToolTip(
-            "Kopierar all text i felloggen, dagloggen, live-apploggen och "
-            "arkivet direkt till urklipp (Ctrl+Shift+C) för snabb felsökning."
+            "Kopierar ALLA dagens loggar (endast idag — dagens aktiva fel "
+            "och samtliga loggrader från idag) till urklipp (Ctrl+Shift+C)."
         )
         copy_logs_admin_btn.clicked.connect(self.copy_all_logs_clicked)
         backup_row.addWidget(copy_logs_admin_btn)
@@ -1784,9 +1785,9 @@ class MainWindow(QMainWindow):
         )
         diag_btn.clicked.connect(self.create_diagnostic_report)
         diag_row.addWidget(diag_btn)
-        copy_logs_help_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_help_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_help_btn.setToolTip(
-            "Kopierar all text ur samtliga loggar direkt till urklipp "
+            "Kopierar ALLA dagens loggar (endast idag) direkt till urklipp "
             "(Ctrl+Shift+C) för snabb felsökning."
         )
         copy_logs_help_btn.clicked.connect(self.copy_all_logs_clicked)
@@ -1904,10 +1905,10 @@ class MainWindow(QMainWindow):
         self.logg_sok = QLineEdit()
         self.logg_sok.setPlaceholderText("Sök i loggen…")
         dag_row.addWidget(self.logg_sok)
-        copy_logs_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_logs_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_btn.setObjectName("accent")
         copy_logs_btn.setToolTip(
-            "Kopierar all text ur fellogg, daglogg, live-applogg och arkiv "
+            "Kopierar ALLA dagens loggar (endast idag — helt ofiltrerat) "
             "direkt till urklipp (Ctrl+Shift+C) för snabb felsökning."
         )
         copy_logs_btn.clicked.connect(self.copy_all_logs_clicked)
@@ -1978,9 +1979,9 @@ class MainWindow(QMainWindow):
         clear_all.clicked.connect(self._clear_all_errors)
         buttons.addWidget(clear_all)
         buttons.addStretch(1)
-        copy_fel_btn = QPushButton("📋 Kopiera alla loggar")
+        copy_fel_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_fel_btn.setToolTip(
-            "Kopierar alla aktiva fel och hela logghistoriken till urklipp."
+            "Kopierar dagens aktiva fel och alla dagens loggrader till urklipp."
         )
         copy_fel_btn.clicked.connect(self.copy_all_logs_clicked)
         buttons.addWidget(copy_fel_btn)
@@ -3246,25 +3247,12 @@ class MainWindow(QMainWindow):
         )
 
     def copy_all_logs_clicked(self) -> None:
-        """Kopierar all text ur samtliga loggar direkt till urklipp."""
-        day = (
-            self.logg_dag_combo.currentText()
-            if getattr(self, "logg_dag_combo", None) is not None else ""
-        )
-        nivå = (
-            self.logg_niva_combo.currentText()
-            if getattr(self, "logg_niva_combo", None) is not None else "Alla"
-        )
-        query = (
-            self.logg_sok.text().strip()
-            if getattr(self, "logg_sok", None) is not None else ""
-        )
+        """Kopierar ALLA dagens loggar (och endast dagens) direkt till urklipp."""
+        today_str = datetime.now().strftime("%Y-%m-%d")
         ver_txt = UpdaterModule.read_installed_version()
-        text = LoggModule.logg.format_all_logs_text(
-            selected_day=day or None,
+        text = LoggModule.logg.format_todays_logs_text(
+            today=today_str,
             app_version=ver_txt,
-            filter_level=nivå,
-            search_query=query,
             redact_paths=True,
         )
         clipboard = QApplication.clipboard()
@@ -3272,16 +3260,17 @@ class MainWindow(QMainWindow):
             clipboard.setText(text)
         line_count = text.count("\n")
         LoggModule.logg.log_app(
-            f"Alla loggar kopierade till urklipp ({line_count} rader)",
+            f"Dagens loggar ({today_str}) kopierade till urklipp ({line_count} rader)",
             kategori="LOGG",
         )
         self._refresh_loggar()
         QMessageBox.information(
             self,
-            "Loggar kopierade till urklipp",
-            f"✓ Alla loggar är kopierade ({line_count} rader).\n\n"
-            "Innehåller: aktiva fel, daglogg, live-applogg och arkiv.\n"
-            "Klistra in direkt med Ctrl+V för enkel och snabb felsökning\n"
+            "Dagens loggar kopierade",
+            f"✓ Alla dagens loggar ({today_str}) är kopierade ({line_count} rader).\n\n"
+            "Endast dagens loggar togs med — komplett med alla dagens fel "
+            "och loggrader.\n"
+            "Klistra in direkt med Ctrl+V vid felsökning\n"
             "(känsliga hemkataloger är automatiskt maskerade).",
         )
 
