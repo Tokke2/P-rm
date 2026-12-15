@@ -172,6 +172,10 @@ _I18N: dict = {
         "📥 Restore local backup (ZIP)…",
     "📋 Kopiera dagens loggar": "📋 Copy today's logs",
     "📋 Kopiera alla loggar": "📋 Copy all logs",
+    "Antal:": "Count:",
+    "Underhåll, säkerhetskopia & felsökning":
+        "Maintenance, backup & troubleshooting",
+    "Snabbverktyg & support": "Quick tools & support",
     "Donera via PayPal": "Donate via PayPal",
     "Bjud på en kaffe via Ko-fi": "Buy a coffee via Ko-fi",
     "⭐ Ge en stjärna på GitHub": "⭐ Star on GitHub",
@@ -698,32 +702,43 @@ def build_qss() -> str:
     djupblå #1E3A5F + orange #F6A03C."""
     return f"""
 QWidget {{ background: {BG}; color: #1E2A38; font-size: 10pt; }}
-QLabel#h1 {{ font-size: 13pt; font-weight: 700; color: {PRIMARY}; }}
+QLabel#h1 {{ font-size: 13.5pt; font-weight: 700; color: {PRIMARY}; }}
+QLabel#rubrik {{ font-size: 13.5pt; font-weight: 700; color: {PRIMARY}; }}
 QLabel#muted {{ color: #6B7A8C; font-size: 9pt; }}
 
-/* Flikar — platta "understryknings"-flikar */
-QTabWidget::pane {{ border: none; background: white; border-radius: 10px; top: 6px; }}
+/* Flikar — luftiga, platta "understryknings"-flikar */
+QTabWidget::pane {{
+    border: 1px solid #E2E9F1; background: #F9FBFD;
+    border-radius: 12px; top: 8px;
+}}
 QTabBar::tab {{
-    padding: 10px 24px; margin-right: 4px;
+    padding: 11px 26px; margin-right: 6px;
     background: transparent; color: #6B7A8C;
     border-bottom: 3px solid transparent; font-weight: 600;
 }}
 QTabBar::tab:hover {{ color: {PRIMARY}; }}
 QTabBar::tab:selected {{ color: {PRIMARY}; border-bottom: 3px solid {ACCENT}; }}
 
-/* Kort (QGroupBox) */
+/* Kort (QGroupBox) — generös toppmarginal så rubrik aldrig krockar med innehåll */
 QGroupBox {{
     font-weight: 600; color: {PRIMARY};
-    border: 1px solid #E1E8F0; border-radius: 10px;
-    margin-top: 14px; background: white; padding: 8px;
+    border: 1px solid #DCE5EF; border-radius: 12px;
+    margin-top: 16px; background: white;
+    padding: 20px 16px 14px 16px;
 }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 12px; right: 12px; top: 2px; }}
+QGroupBox::title {{
+    subcontrol-origin: margin; left: 14px; right: 14px; top: 2px;
+    padding: 0 6px; background: transparent;
+}}
+QFrame#rowsCard {{
+    background: white; border: 1px solid #DCE5EF; border-radius: 12px;
+}}
 
 /* Knappar: tysta sekundära + fyllda accentknappar */
 QPushButton {{
     background: white; color: {PRIMARY};
     border: 1px solid #C7D3E0; border-radius: 8px;
-    padding: 8px 16px; font-weight: 600;
+    padding: 8px 14px; font-weight: 600;
 }}
 QPushButton:hover {{ border-color: {PRIMARY_LIGHT}; background: #F4F8FC; }}
 QPushButton:pressed {{ background: #E9F1F8; }}
@@ -734,8 +749,8 @@ QPushButton#accent:pressed {{ background: #E8912D; }}
 
 /* Inmatningar */
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QComboBox {{
-    border: 1px solid #C7D3E0; border-radius: 6px;
-    padding: 5px 8px; background: white;
+    border: 1px solid #C7D3E0; border-radius: 7px;
+    padding: 6px 10px; background: white;
 }}
 QSpinBox:hover, QComboBox:hover {{ border-color: {PRIMARY_LIGHT}; }}
 QSpinBox:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus {{
@@ -749,8 +764,8 @@ QComboBox QAbstractItemView {{
 }}
 QSpinBox::up-button, QSpinBox::down-button {{ width: 0; border: none; }}
 
-/* Kryssrutor/radioknappar */
-QCheckBox, QRadioButton {{ spacing: 8px; }}
+/* Kryssrutor/radioknappar — extra vertikal luft */
+QCheckBox, QRadioButton {{ spacing: 9px; padding: 2px 0; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px; }}
 QCheckBox::indicator {{ border: 1.5px solid #9FB0C2; border-radius: 4px; background: white; }}
 QRadioButton::indicator {{ border: 1.5px solid #9FB0C2; border-radius: 8px; background: white; }}
@@ -762,16 +777,16 @@ QCheckBox::indicator:checked, QRadioButton::indicator:checked {{
 /* Tabell */
 QTableWidget {{
     gridline-color: #EDF1F5; border: 1px solid #E1E8F0;
-    background: white; border-radius: 6px;
+    background: white; border-radius: 8px;
     alternate-background-color: #F8FAFC;
 }}
 QHeaderView::section {{
-    background: #EEF3F8; color: #34506E; padding: 8px;
+    background: #EEF3F8; color: #34506E; padding: 8px 10px;
     border: 0; border-right: 1px solid #DCE3EB; font-weight: 600;
 }}
 
 /* Menyer */
-QMenuBar {{ background: white; }}
+QMenuBar {{ background: white; padding: 2px 6px; }}
 QMenuBar::item {{ padding: 6px 12px; border-radius: 6px; }}
 QMenuBar::item:selected {{ background: #EEF3F8; }}
 QMenu {{ background: white; border: 1px solid #DCE3EB; padding: 6px; }}
@@ -788,7 +803,7 @@ QScrollBar:horizontal {{ background: transparent; height: 8px; margin: 2px; }}
 QScrollBar::handle:horizontal {{ background: #B9C6D4; border-radius: 4px; min-width: 32px; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 
-QSplitter::handle {{ background: transparent; }}
+QSplitter::handle {{ background: #E6EEF6; border-radius: 3px; }}
 QSplitter::handle:hover {{ background: {ACCENT}; }}
 QStatusBar {{ background: white; border-top: 1px solid #E1E8F0; color: #6B7A8C; font-size: 8.5pt; }}
 QToolTip {{
@@ -1090,6 +1105,8 @@ class MainWindow(QMainWindow):
         support = menu.addMenu("💖 Stöd Pärmetikett Generator…")
         self._fill_support_menu(support)
         menu.addSeparator()
+        copy_logs_ctx = menu.addAction("📋 Kopiera dagens loggar")
+        copy_logs_ctx.triggered.connect(self.copy_all_logs_clicked)
         vec_act = menu.addAction("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
         vec_act.triggered.connect(self.export_print_vector_logo)
         heal_act = menu.addAction("🩺 Självläkning & kontrollera filer")
@@ -1297,22 +1314,23 @@ class MainWindow(QMainWindow):
 
     def _build_generator_tab(self) -> None:
         layout = QHBoxLayout(self.generator_tab)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setContentsMargins(14, 14, 14, 14)
 
-        # ── VÄNSTER PANEL (scrollbar, bred 330 som tkinter) ──
+        # ── VÄNSTER PANEL (luftiga kort, minimalt med scroll) ──
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_scroll.setMinimumWidth(330)
         left_scroll.setFrameShape(QFrame.NoFrame)
         left = QWidget()
         left_v = QVBoxLayout(left)
-        left_v.setContentsMargins(8, 8, 8, 8)
-        left_v.setSpacing(6)
+        left_v.setContentsMargins(6, 6, 12, 10)
+        left_v.setSpacing(10)
 
         # ── Logotyp-header (v1.17.0: HiDPI-skarp logotyp i appen) ──
         header_pix = _brand_pixmap_hidpi(44)
         if header_pix is not None:
             header_row = QHBoxLayout()
+            header_row.setSpacing(10)
             brand = QLabel()
             brand.setPixmap(header_pix)
             brand.setFixedSize(44, 44)
@@ -1326,14 +1344,16 @@ class MainWindow(QMainWindow):
         left_scroll.setWidget(left)
         layout.addWidget(left_scroll)
 
-        # Etikettyp
+        # Etikettyp — luftigt 2-kolumnsval för ryggetiketter + Index under
         type_box = QGroupBox("Etikettyp")
         type_v = QVBoxLayout(type_box)
+        type_v.setSpacing(6)
         self.type_buttons = {}
+        spine_type_row = QHBoxLayout()
+        spine_type_row.setSpacing(14)
         for text, value in (
             ("Smal (41×64 mm)", "rygg_smal"),
             ("Tjock (57×64 mm)", "rygg_tjock"),
-            ("Index (A4)", "index"),
         ):
             radio = QRadioButton(text)
             radio.setChecked(value == self._label_type)
@@ -1341,18 +1361,27 @@ class MainWindow(QMainWindow):
                 lambda _checked: self.update_label_fields(True)
             )
             self.type_buttons[value] = radio
-            type_v.addWidget(radio)
+            spine_type_row.addWidget(radio)
+        spine_type_row.addStretch(1)
+        type_v.addLayout(spine_type_row)
+        index_radio = QRadioButton("Index (A4)")
+        index_radio.setChecked(self._label_type == "index")
+        index_radio.toggled.connect(
+            lambda _checked: self.update_label_fields(True)
+        )
+        self.type_buttons["index"] = index_radio
+        type_v.addWidget(index_radio)
         left_v.addWidget(type_box)
 
-        # Logotyp
+        # Logotyp — tydlig gruppering med parvisa sekundärknappar
         logo_box = QGroupBox("Logotyp")
         logo_v = QVBoxLayout(logo_box)
+        logo_v.setSpacing(8)
         hint = QLabel("PDF, SVG, EPS, AI, PNG, JPG …")
         hint.setObjectName("muted")
         logo_v.addWidget(hint)
-        # v1.16.0: logotyp väljs från RULLGARDIN över Logotyp-mappen
-        # (användarönskemål) — fylls automatiskt, val laddar direkt.
         combo_row = QHBoxLayout()
+        combo_row.setSpacing(6)
         self.logo_combo = ParmComboBox()
         self.logo_combo.setToolTip("Välj logotyp ur Logotyp-mappen")
         self.logo_combo.currentIndexChanged.connect(
@@ -1360,14 +1389,37 @@ class MainWindow(QMainWindow):
         )
         combo_row.addWidget(self.logo_combo, 1)
         logo_refresh = QPushButton("↻")
-        logo_refresh.setFixedWidth(36)
+        logo_refresh.setFixedWidth(38)
         logo_refresh.setToolTip("Uppdatera listan från Logotyp-mappen")
         logo_refresh.clicked.connect(self._refresh_logo_combo)
         combo_row.addWidget(logo_refresh)
         logo_v.addLayout(combo_row)
-        # v1.16.2: koppla INKSCAPE (användaren installerar gärna Inkscape
-        # och vill koppla ihop dom — kopplingen är VALFIK; PyMuPDF är
-        # fortfarande huvudväg om Inkscape ej kopplad/fungerande).
+
+        choose = QPushButton("📁 Välj logotyp (PDF/SVG/EPS…)")
+        choose.clicked.connect(self.choose_logo)
+        logo_v.addWidget(choose)
+        use_app = QPushButton("⭐ Använd appens logotyp (vektor)")
+        use_app.clicked.connect(self.use_app_logo)
+        logo_v.addWidget(use_app)
+
+        folder_clear_row = QHBoxLayout()
+        folder_clear_row.setSpacing(8)
+        open_folder = QPushButton("📂 Öppna Logotyp-mappen")
+        open_folder.clicked.connect(self.open_logo_folder)
+        folder_clear_row.addWidget(open_folder, 1)
+        clear = QPushButton("✕ Ta bort logotyp")
+        clear.clicked.connect(self.clear_logo)
+        folder_clear_row.addWidget(clear)
+        logo_v.addLayout(folder_clear_row)
+
+        export_vec = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        export_vec.setToolTip(
+            "Sparar redigerbara vektororiginal för tryck (SVG med lager + "
+            "äkta CMYK-PDF med skärmärken) i export-mappen."
+        )
+        export_vec.clicked.connect(self.export_print_vector_logo)
+        logo_v.addWidget(export_vec)
+
         self.inkscape_btn = QPushButton("🔗 Koppla Inkscape")
         self.inkscape_btn.setToolTip(
             "Koppla din Inkscape-installation (valfri). Hittas ej: välj "
@@ -1380,30 +1432,14 @@ class MainWindow(QMainWindow):
         self.inkscape_label.setObjectName("muted")
         self.inkscape_label.setWordWrap(True)
         logo_v.addWidget(self.inkscape_label)
-        choose = QPushButton("📁 Välj logotyp (PDF/SVG/EPS…)")
-        choose.clicked.connect(self.choose_logo)
-        logo_v.addWidget(choose)
-        use_app = QPushButton("⭐ Använd appens logotyp (vektor)")
-        use_app.clicked.connect(self.use_app_logo)
-        logo_v.addWidget(use_app)
-        export_vec = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
-        export_vec.setToolTip(
-            "Sparar redigerbara vektororiginal för tryck (SVG med lager + "
-            "äkta CMYK-PDF med skärmärken) i export-mappen."
-        )
-        export_vec.clicked.connect(self.export_print_vector_logo)
-        logo_v.addWidget(export_vec)
-        open_folder = QPushButton("📂 Öppna Logotyp-mappen")
-        open_folder.clicked.connect(self.open_logo_folder)
-        logo_v.addWidget(open_folder)
+
         self.logo_label = QLabel("Ingen logotyp vald")
         self.logo_label.setObjectName("muted")
         self.logo_label.setWordWrap(True)
         logo_v.addWidget(self.logo_label)
-        clear = QPushButton("✕ Ta bort logotyp")
-        clear.clicked.connect(self.clear_logo)
-        logo_v.addWidget(clear)
+
         top_row = QHBoxLayout()
+        top_row.setSpacing(8)
         top_row.addWidget(QLabel("Logga från topp (px):"))
         self.logo_top_spin = ParmSpinBox()
         self.logo_top_spin.setRange(0, 100)
@@ -1415,40 +1451,44 @@ class MainWindow(QMainWindow):
         left_v.addWidget(logo_box)
         self._refresh_logo_label()
 
-        # Inställningar
-        # Åtgärder — övriga inställningar har egen flik (v1.10.0)
+        # Åtgärder — luftigt 2×2-rutnät för alla huvudknappar
         create_row = QHBoxLayout()
+        create_row.setSpacing(8)
         create = QPushButton("📄 SKAPA PDF")
         create.setObjectName("accent")
-        # v1.15.3: lambda — direkt connect skickar Qt:s checked=False
-        # in i print_after (happade att bli rätt värde, men osäkert).
         create.clicked.connect(lambda _checked=False: self.create_pdf())
-        create_row.addWidget(create)
+        create_row.addWidget(create, 1)
         print_btn = QPushButton("🖨 Skriv ut direkt")
         print_btn.clicked.connect(lambda: self.create_pdf(print_after=True))
-        create_row.addWidget(print_btn)
+        create_row.addWidget(print_btn, 1)
         left_v.addLayout(create_row)
+
+        extra_actions_row = QHBoxLayout()
+        extra_actions_row.setSpacing(8)
         arkivindex_btn = QPushButton("🗂 Skapa arkivindex (A4)")
         arkivindex_btn.setToolTip(
             "A4-ark med platskoder A1-01, A1-02 … för dina pärmar"
         )
         arkivindex_btn.clicked.connect(self.create_arkivindex_pdf)
-        left_v.addWidget(arkivindex_btn)
+        extra_actions_row.addWidget(arkivindex_btn, 1)
         export_btn = QPushButton("📤 Öppna Export-mappen")
         export_btn.clicked.connect(self.open_export_folder)
-        left_v.addWidget(export_btn)
+        extra_actions_row.addWidget(export_btn, 1)
+        left_v.addLayout(extra_actions_row)
 
         # Verifikat
         verifikat_box = QGroupBox("Verifikat (hela året)")
         verifikat_v = QVBoxLayout(verifikat_box)
+        verifikat_v.setSpacing(8)
         period_row = QHBoxLayout()
+        period_row.setSpacing(8)
         period_row.addWidget(QLabel("Period:"))
         self.period_combo = ParmComboBox()
         self.period_combo.addItems(["manad", "kvartal", "halvar"])
         saved_period = str(self.saved.get("verifikat_period", "manad"))
         if saved_period in VerifikatModule.PERIOD_MODES:
             self.period_combo.setCurrentText(saved_period)
-        period_row.addWidget(self.period_combo)
+        period_row.addWidget(self.period_combo, 1)
         period_row.addWidget(QLabel("Språk:"))
         self.language_combo = ParmComboBox()
         self.language_combo.addItems(["se", "en", "no"])
@@ -1465,6 +1505,7 @@ class MainWindow(QMainWindow):
         )
 
         year_row = QHBoxLayout()
+        year_row.setSpacing(8)
         year_row.addWidget(QLabel("År:"))
         self.year_spin = ParmSpinBox()
         self.year_spin.setRange(
@@ -1474,7 +1515,7 @@ class MainWindow(QMainWindow):
             get_copyright_year()
         )
         self.year_spin.setValue(saved_year)
-        year_row.addWidget(self.year_spin)
+        year_row.addWidget(self.year_spin, 1)
         year_row.addWidget(QLabel("Lappar/mån:"))
         self.per_month_spin = ParmSpinBox()
         self.per_month_spin.setRange(
@@ -1495,19 +1536,13 @@ class MainWindow(QMainWindow):
         verifikat_v.addWidget(self.verifikat_info)
         self._update_verifikat_info()
 
-        # v1.16.3: STANDARD = 2 lappar per månad (användarönskemål) —
-        # accent-knappen skapar ALLTID exakt 2, oavsett fältet.
         verifikat_std = QPushButton("🧾 Skapa STANDARD (2 / månad)")
         verifikat_std.setObjectName("accent")
-        # lambda sväljer Qt:s checked-argument (P0-vakten §kopplingar)
         verifikat_std.clicked.connect(
             lambda _checked=False: self.create_verifikat_pdf(2)
         )
         verifikat_v.addWidget(verifikat_std)
         verifikat_one = QPushButton("🧾 Skapa valt antal / månad")
-        # P0-fix (v1.15.3): direkt connect skickade Qt:s checked=False
-        # in i per_month-parametern → int(False)=0 → "måste vara 1–12"
-        # trots att fältet visar 2. Lambda sväljer signatur-argumentet.
         verifikat_one.clicked.connect(
             lambda _checked=False: self.create_verifikat_pdf()
         )
@@ -1518,15 +1553,32 @@ class MainWindow(QMainWindow):
         left_v.addWidget(verifikat_box)
         left_v.addStretch(1)
 
-        # ── HÖGER PANEL — etikettexter ───────────────────
+        # ── HÖGER PANEL — etikettexter i luftigt eget kort ──
         right = QWidget()
         right_v = QVBoxLayout(right)
-        right_v.setContentsMargins(4, 0, 0, 0)
+        right_v.setContentsMargins(10, 6, 4, 4)
+        right_v.setSpacing(10)
         right_hdr_row = QHBoxLayout()
+        right_hdr_row.setSpacing(12)
         right_header = QLabel("Etiketttext")
         right_header.setObjectName("h1")
         right_hdr_row.addWidget(right_header)
         right_hdr_row.addStretch(1)
+
+        antal_quick_lbl = QLabel("Antal:")
+        right_hdr_row.addWidget(antal_quick_lbl)
+        self.antal_gen_spin = ParmSpinBox()
+        self.antal_gen_spin.setRange(1, 50)
+        self.antal_gen_spin.setMinimumWidth(68)
+        self.antal_gen_spin.setToolTip(
+            "Antal etikettrader (Ctrl+N lägger till en rad)"
+        )
+        self.antal_gen_spin.setValue(int(self.saved.get("label_count", 1)))
+        self.antal_gen_spin.valueChanged.connect(
+            lambda val: self._sync_antal_spins(val)
+        )
+        right_hdr_row.addWidget(self.antal_gen_spin)
+
         self.duplex_gen_check = QCheckBox(
             "🔄 Dubbelsidig rygglapp (innehåll på baksidan)"
         )
@@ -1542,32 +1594,43 @@ class MainWindow(QMainWindow):
         )
         right_hdr_row.addWidget(self.duplex_gen_check)
         right_v.addLayout(right_hdr_row)
+
+        rows_card = QFrame()
+        rows_card.setObjectName("rowsCard")
+        rows_card_v = QVBoxLayout(rows_card)
+        rows_card_v.setContentsMargins(14, 12, 14, 12)
         rows_scroll = QScrollArea()
         rows_scroll.setWidgetResizable(True)
         rows_scroll.setFrameShape(QFrame.NoFrame)
         self.rows_container = QWidget()
+        self.rows_container.setStyleSheet("background: white;")
         self.rows_layout = QVBoxLayout(self.rows_container)
-        self.rows_layout.setContentsMargins(0, 0, 0, 0)
-        self.rows_layout.setSpacing(4)
+        self.rows_layout.setContentsMargins(2, 2, 6, 2)
+        self.rows_layout.setSpacing(10)
         rows_scroll.setWidget(self.rows_container)
-        right_v.addWidget(rows_scroll)
+        rows_card_v.addWidget(rows_scroll)
+        right_v.addWidget(rows_card, 1)
 
-        # QSplitter (v1.12.0): dra mellan panelerna — högerPanel växer
+        # QSplitter (v1.12.0): dra mellan panelerna — högerpanel växer
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(left_scroll)
         splitter.addWidget(right)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(6)
+        splitter.setHandleWidth(8)
+        applied_saved_sizes = False
         saved_sizes = str(self.saved.get("splitter_sizes", "") or "")
         if "," in saved_sizes:
             try:
                 sizes = [int(x) for x in saved_sizes.split(",") if x.strip()]
                 if len(sizes) == 2 and all(s >= 200 for s in sizes):
                     splitter.setSizes(sizes)
+                    applied_saved_sizes = True
             except ValueError:
                 pass
+        if not applied_saved_sizes:
+            splitter.setSizes([415, 735])
         splitter.splitterMoved.connect(self._on_splitter_moved)
         layout.addWidget(splitter)
 
@@ -1577,8 +1640,10 @@ class MainWindow(QMainWindow):
 
     def _build_settings_tab(self) -> None:
         layout = QVBoxLayout(self.settings_tab)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
         settings_hdr = QHBoxLayout()
+        settings_hdr.setSpacing(10)
         settings_pix = _brand_pixmap_hidpi(32)
         if settings_pix is not None:
             settings_brand = QLabel()
@@ -1595,10 +1660,16 @@ class MainWindow(QMainWindow):
         scroll.setFrameShape(QFrame.NoFrame)
         inner = QWidget()
         inner_v = QVBoxLayout(inner)
-        inner_v.setSpacing(8)
+        inner_v.setContentsMargins(2, 2, 6, 6)
+        inner_v.setSpacing(14)
+
+        # Övre 2-kolumnsrad: Etiketter & utskrift  |  App & system
+        top_cards_row = QHBoxLayout()
+        top_cards_row.setSpacing(16)
 
         etikett_box = QGroupBox("Etiketter & utskrift")
         etikett_v = QVBoxLayout(etikett_box)
+        etikett_v.setSpacing(8)
         self.multi_label_check = QCheckBox("Flera etiketter")
         self.multi_label_check.setChecked(
             bool(self.saved.get("multi_label", False))
@@ -1638,22 +1709,35 @@ class MainWindow(QMainWindow):
             lambda checked: self._on_duplex_toggled(checked)
         )
         etikett_v.addWidget(self.duplex_check)
+        self.separate_rows_check = QCheckBox(
+            "📄 Skapa även en PDF per rad"
+        )
+        self.separate_rows_check.setChecked(
+            bool(self.saved.get("separate_row_pdfs", False))
+        )
+        self.separate_rows_check.toggled.connect(
+            lambda _c: self.save_settings()
+        )
+        etikett_v.addWidget(self.separate_rows_check)
         antal_row = QHBoxLayout()
+        antal_row.setSpacing(8)
         antal_row.addWidget(QLabel("Antal etiketter:"))
         self.antal_spin = ParmSpinBox()
         self.antal_spin.setRange(1, 50)
+        self.antal_spin.setMinimumWidth(72)
         self.antal_spin.setValue(int(self.saved.get("label_count", 1)))
         self.antal_spin.valueChanged.connect(
-            lambda _v: self.update_label_fields(True)
+            lambda val: self._sync_antal_spins(val)
         )
         antal_row.addWidget(self.antal_spin)
         antal_row.addStretch(1)
         etikett_v.addLayout(antal_row)
-        inner_v.addWidget(etikett_box)
+        etikett_v.addStretch(1)
+        top_cards_row.addWidget(etikett_box, 1)
 
         app_box = QGroupBox("App & system")
         app_v = QVBoxLayout(app_box)
-        upd_row = QHBoxLayout()
+        app_v.setSpacing(8)
         self.auto_update_checkbox = QCheckBox(
             "🕒 Auto-uppdatering 00:00 varje dag"
         )
@@ -1663,44 +1747,7 @@ class MainWindow(QMainWindow):
         self.auto_update_checkbox.toggled.connect(
             self._on_auto_update_toggled
         )
-        upd_row.addWidget(self.auto_update_checkbox)
-        upd_btn = QPushButton("⬇️ Sök uppdatering")
-        upd_btn.clicked.connect(self.check_updates_clicked)
-        upd_row.addWidget(upd_btn)
-        heal_settings_btn = QPushButton("🩺 Självläkning & kontrollera filer")
-        heal_settings_btn.setToolTip(
-            "Kontrollerar och reparerar lokala mappar, inställningar, "
-            "loggar, vektorresurser och samtliga programfiler mot "
-            "RELEASE_MANIFEST.json / GitHub Latest."
-        )
-        heal_settings_btn.clicked.connect(self.run_self_healing_clicked)
-        upd_row.addWidget(heal_settings_btn)
-        app_v.addLayout(upd_row)
-
-        backup_row = QHBoxLayout()
-        backup_btn = QPushButton("📦 Säkerhetskopiera lokal data (ZIP)")
-        backup_btn.setToolTip(
-            "Sparar alla lokala inställningar, profiler och logotyper i ett "
-            ".zip-paket i export-mappen (ett klick inför datorbyte)."
-        )
-        backup_btn.clicked.connect(self.backup_local_data_clicked)
-        backup_row.addWidget(backup_btn)
-        restore_btn = QPushButton("📥 Återställ lokal backup (ZIP)…")
-        restore_btn.setToolTip(
-            "Återställer inställningar, profiler och logotyper från ett "
-            "tidigare sparat .zip-paket."
-        )
-        restore_btn.clicked.connect(self.restore_local_backup_clicked)
-        backup_row.addWidget(restore_btn)
-        copy_logs_admin_btn = QPushButton("📋 Kopiera dagens loggar")
-        copy_logs_admin_btn.setToolTip(
-            "Kopierar alla kvarvarande ej åtgärdade fel samt alla dagens "
-            "loggar (endast idag) till urklipp (Ctrl+Shift+C)."
-        )
-        copy_logs_admin_btn.clicked.connect(self.copy_all_logs_clicked)
-        backup_row.addWidget(copy_logs_admin_btn)
-        backup_row.addStretch(1)
-        app_v.addLayout(backup_row)
+        app_v.addWidget(self.auto_update_checkbox)
         self.autostart_checkbox = QCheckBox("🚀 Autostart vid inloggning")
         self.autostart_checkbox.setChecked(
             AutostartModule.is_autostart_enabled()
@@ -1727,20 +1774,13 @@ class MainWindow(QMainWindow):
             lambda _c: self.save_settings()
         )
         app_v.addWidget(self.start_minimized_check)
-        self.separate_rows_check = QCheckBox(
-            "📄 Skapa även en PDF per rad"
-        )
-        self.separate_rows_check.setChecked(
-            bool(self.saved.get("separate_row_pdfs", False))
-        )
-        self.separate_rows_check.toggled.connect(
-            lambda _c: self.save_settings()
-        )
-        app_v.addWidget(self.separate_rows_check)
+
         logg_row = QHBoxLayout()
+        logg_row.setSpacing(8)
         logg_row.addWidget(QLabel("Spara dagliga loggar (dagar):"))
         self.log_retention_spin = ParmSpinBox()
         self.log_retention_spin.setRange(7, 365)
+        self.log_retention_spin.setMinimumWidth(72)
         self.log_retention_spin.setValue(
             int(self.saved.get("log_retention_days", 90))
         )
@@ -1750,6 +1790,7 @@ class MainWindow(QMainWindow):
         logg_row.addWidget(self.log_retention_spin)
         logg_row.addStretch(1)
         app_v.addLayout(logg_row)
+
         info = QLabel(
             "Texten anpassas alltid automatiskt: den fyller etiketten "
             "med 5 px marginal från kanterna och delas aldrig upp på "
@@ -1758,25 +1799,92 @@ class MainWindow(QMainWindow):
         info.setObjectName("muted")
         info.setWordWrap(True)
         app_v.addWidget(info)
-        inner_v.addWidget(app_box)
+        app_v.addStretch(1)
+        top_cards_row.addWidget(app_box, 1)
+        inner_v.addLayout(top_cards_row)
+
+        # Nedre admin-/verktygskort i full bredd med 2 luftiga knapprader
+        maint_box = QGroupBox("Underhåll, säkerhetskopia & felsökning")
+        maint_v = QVBoxLayout(maint_box)
+        maint_v.setSpacing(10)
+
+        upd_row = QHBoxLayout()
+        upd_row.setSpacing(10)
+        upd_btn = QPushButton("⬇️ Sök uppdatering")
+        upd_btn.clicked.connect(self.check_updates_clicked)
+        upd_row.addWidget(upd_btn)
+        heal_settings_btn = QPushButton("🩺 Självläkning & kontrollera filer")
+        heal_settings_btn.setToolTip(
+            "Kontrollerar och reparerar lokala mappar, inställningar, "
+            "loggar, vektorresurser och samtliga programfiler mot "
+            "RELEASE_MANIFEST.json / GitHub Latest."
+        )
+        heal_settings_btn.clicked.connect(self.run_self_healing_clicked)
+        upd_row.addWidget(heal_settings_btn)
+        copy_logs_admin_btn = QPushButton("📋 Kopiera dagens loggar")
+        copy_logs_admin_btn.setObjectName("accent")
+        copy_logs_admin_btn.setToolTip(
+            "Kopierar alla kvarvarande ej åtgärdade fel samt alla dagens "
+            "loggar (endast idag) till urklipp (Ctrl+Shift+C)."
+        )
+        copy_logs_admin_btn.clicked.connect(self.copy_all_logs_clicked)
+        upd_row.addWidget(copy_logs_admin_btn)
+        upd_row.addStretch(1)
+        maint_v.addLayout(upd_row)
+
+        backup_row = QHBoxLayout()
+        backup_row.setSpacing(10)
+        backup_btn = QPushButton("📦 Säkerhetskopiera lokal data (ZIP)")
+        backup_btn.setToolTip(
+            "Sparar alla lokala inställningar, profiler och logotyper i ett "
+            ".zip-paket i export-mappen (ett klick inför datorbyte)."
+        )
+        backup_btn.clicked.connect(self.backup_local_data_clicked)
+        backup_row.addWidget(backup_btn)
+        restore_btn = QPushButton("📥 Återställ lokal backup (ZIP)…")
+        restore_btn.setToolTip(
+            "Återställer inställningar, profiler och logotyper från ett "
+            "tidigare sparat .zip-paket."
+        )
+        restore_btn.clicked.connect(self.restore_local_backup_clicked)
+        backup_row.addWidget(restore_btn)
+        backup_row.addStretch(1)
+        maint_v.addLayout(backup_row)
+
+        inner_v.addWidget(maint_box)
         inner_v.addStretch(1)
         scroll.setWidget(inner)
         layout.addWidget(scroll)
 
     # ──────────────────────────────────────────────────────
-    # HJÄLP-FLIK (samma text som tkinter-versionen)
+    # HJÄLP-FLIK — luftig 2-rads verktygspanel + läsyta
     # ──────────────────────────────────────────────────────
 
     def _build_help_tab(self) -> None:
         layout = QVBoxLayout(self.help_tab)
-        # v1.17.0: brand-banner + diagnostikrapport + tryckvektor-export
-        diag_row = QHBoxLayout()
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+
+        tools_box = QGroupBox("Snabbverktyg & support")
+        tools_v = QVBoxLayout(tools_box)
+        tools_v.setSpacing(10)
+
+        row1 = QHBoxLayout()
+        row1.setSpacing(10)
         help_pix = _brand_pixmap_hidpi(36)
         if help_pix is not None:
             help_brand = QLabel()
             help_brand.setPixmap(help_pix)
             help_brand.setFixedSize(36, 36)
-            diag_row.addWidget(help_brand)
+            row1.addWidget(help_brand)
+        copy_logs_help_btn = QPushButton("📋 Kopiera dagens loggar")
+        copy_logs_help_btn.setObjectName("accent")
+        copy_logs_help_btn.setToolTip(
+            "Kopierar alla kvarvarande ej åtgärdade fel + alla dagens loggar "
+            "(endast idag) till urklipp (Ctrl+Shift+C)."
+        )
+        copy_logs_help_btn.clicked.connect(self.copy_all_logs_clicked)
+        row1.addWidget(copy_logs_help_btn)
         diag_btn = QPushButton("📋 Skapa diagnostikrapport")
         diag_btn.setToolTip(
             "Samlar version, bibliotek, inställningar (utan känsliga "
@@ -1784,14 +1892,7 @@ class MainWindow(QMainWindow):
             "Loggar\\diagnostik\\ — skicka den vid supportärenden."
         )
         diag_btn.clicked.connect(self.create_diagnostic_report)
-        diag_row.addWidget(diag_btn)
-        copy_logs_help_btn = QPushButton("📋 Kopiera dagens loggar")
-        copy_logs_help_btn.setToolTip(
-            "Kopierar alla kvarvarande ej åtgärdade fel + alla dagens loggar "
-            "(endast idag) till urklipp (Ctrl+Shift+C)."
-        )
-        copy_logs_help_btn.clicked.connect(self.copy_all_logs_clicked)
-        diag_row.addWidget(copy_logs_help_btn)
+        row1.addWidget(diag_btn)
         heal_help_btn = QPushButton("🩺 Självläkning & kontrollera filer")
         heal_help_btn.setToolTip(
             "Självläker lokala resurser/inställningar/loggar och verifierar "
@@ -1799,34 +1900,45 @@ class MainWindow(QMainWindow):
             "GitHub Latest."
         )
         heal_help_btn.clicked.connect(self.run_self_healing_clicked)
-        diag_row.addWidget(heal_help_btn)
-        vec_help_btn = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
-        vec_help_btn.setToolTip(
-            "Exporterar redigerbara tryckvektorfiler (SVG + CMYK-PDF) "
-            "till export-mappen."
-        )
-        vec_help_btn.clicked.connect(self.export_print_vector_logo)
-        diag_row.addWidget(vec_help_btn)
-        donate_help_btn = QPushButton("💖 Stöd / Donera")
-        donate_help_btn.setToolTip(
-            "Visar donationsuppgifter (PayPal & Ko-fi) och öppnar i webbläsaren."
-        )
-        donate_help_btn.clicked.connect(self._show_support_dialog)
-        diag_row.addWidget(donate_help_btn)
+        row1.addWidget(heal_help_btn)
+        row1.addStretch(1)
+        tools_v.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        row2.setSpacing(10)
         backup_help_btn = QPushButton("📦 Säkerhetskopiera lokal data (ZIP)")
         backup_help_btn.setToolTip(
             "Skapar ett .zip-paket med alla lokala inställningar, profiler "
             "och logotyper."
         )
         backup_help_btn.clicked.connect(self.backup_local_data_clicked)
-        diag_row.addWidget(backup_help_btn)
-        diag_row.addStretch(1)
-        layout.addLayout(diag_row)
+        row2.addWidget(backup_help_btn)
+        vec_help_btn = QPushButton("🎨 Exportera tryckvektor (SVG + CMYK-PDF)")
+        vec_help_btn.setToolTip(
+            "Exporterar redigerbara tryckvektorfiler (SVG + CMYK-PDF) "
+            "till export-mappen."
+        )
+        vec_help_btn.clicked.connect(self.export_print_vector_logo)
+        row2.addWidget(vec_help_btn)
+        donate_help_btn = QPushButton("💖 Stöd / Donera")
+        donate_help_btn.setToolTip(
+            "Visar donationsuppgifter (PayPal & Ko-fi) och öppnar i webbläsaren."
+        )
+        donate_help_btn.clicked.connect(self._show_support_dialog)
+        row2.addWidget(donate_help_btn)
+        row2.addStretch(1)
+        tools_v.addLayout(row2)
+        layout.addWidget(tools_box)
+
         help_view = QPlainTextEdit()
         help_view.setReadOnly(True)
+        help_view.setStyleSheet(
+            "QPlainTextEdit { padding: 14px 18px; border-radius: 10px; "
+            "background: white; border: 1px solid #DCE5EF; }"
+        )
         self.help_view = help_view   # språkbyte uppdaterar via apply_language
         help_view.setPlainText(build_help_text())
-        layout.addWidget(help_view)
+        layout.addWidget(help_view, 1)
 
     def create_diagnostic_report(self) -> None:
         """Skapar diagnostikrapport (v1.16.4) i Loggar/diagnostik/.
@@ -1885,10 +1997,12 @@ class MainWindow(QMainWindow):
 
     def _build_logg_tab(self) -> None:
         layout = QVBoxLayout(self.logg_tab)
-        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
 
-        # ── Avancerad daglig logg (v1.11.0) ──────────────
+        # ── Övre filter- & verktygsrad ──────────────────
         dag_row = QHBoxLayout()
+        dag_row.setSpacing(8)
         logg_pix = _brand_pixmap_hidpi(28)
         if logg_pix is not None:
             logg_brand = QLabel()
@@ -1904,7 +2018,7 @@ class MainWindow(QMainWindow):
         dag_row.addWidget(self.logg_niva_combo)
         self.logg_sok = QLineEdit()
         self.logg_sok.setPlaceholderText("Sök i loggen…")
-        dag_row.addWidget(self.logg_sok)
+        dag_row.addWidget(self.logg_sok, 1)
         copy_logs_btn = QPushButton("📋 Kopiera dagens loggar")
         copy_logs_btn.setObjectName("accent")
         copy_logs_btn.setToolTip(
@@ -1925,24 +2039,15 @@ class MainWindow(QMainWindow):
         self.logg_sammanfattning.setObjectName("muted")
         layout.addWidget(self.logg_sammanfattning)
 
+        # Vertikal splitter så Daglogg, Fellogg och nedre paneler får luft
+        logg_splitter = QSplitter(Qt.Orientation.Vertical)
+        logg_splitter.setChildrenCollapsible(False)
+        logg_splitter.setHandleWidth(8)
+
         self.logg_dag_view = QPlainTextEdit()
         self.logg_dag_view.setReadOnly(True)
         self.logg_dag_view.setMaximumBlockCount(5000)
-        layout.addWidget(self.logg_dag_view)
-
-        # ── Utskriftshistorik + "Skriv ut igen" (#5, v1.14.1) ──
-        ut_group = QGroupBox("🖨 Utskriftshistorik (senaste 10)")
-        ut_v = QHBoxLayout(ut_group)
-        self.utskrift_list = QListWidget()
-        self.utskrift_list.setMaximumHeight(90)
-        ut_v.addWidget(self.utskrift_list)
-        ut_again = QPushButton("🖨 Skriv ut igen")
-        ut_again.setToolTip(
-            "Skriver ut den markerade PDF:en till standardskrivaren"
-        )
-        ut_again.clicked.connect(self._print_selected_again)
-        ut_v.addWidget(ut_again)
-        layout.addWidget(ut_group)
+        logg_splitter.addWidget(self.logg_dag_view)
 
         self.logg_dag_combo.currentTextChanged.connect(
             lambda _t: self._render_logg_day()
@@ -1956,6 +2061,7 @@ class MainWindow(QMainWindow):
             "Fellogg — aktiva fel (åtgärdade fel försvinner automatiskt)"
         )
         fel_v = QVBoxLayout(fel_group)
+        fel_v.setSpacing(8)
         self.fel_table = QTableWidget(0, 4)
         self.fel_table.setHorizontalHeaderLabels(
             ["Tid", "Kod", "Meddelande", "Antal"]
@@ -1972,6 +2078,7 @@ class MainWindow(QMainWindow):
         fel_v.addWidget(self.fel_table)
 
         buttons = QHBoxLayout()
+        buttons.setSpacing(8)
         clear_selected = QPushButton("✕ Rensa valda fel")
         clear_selected.clicked.connect(self._clear_selected_errors)
         buttons.addWidget(clear_selected)
@@ -1989,14 +2096,39 @@ class MainWindow(QMainWindow):
         refresh.clicked.connect(self._refresh_loggar)
         buttons.addWidget(refresh)
         fel_v.addLayout(buttons)
-        layout.addWidget(fel_group)
+        logg_splitter.addWidget(fel_group)
+
+        # Nedre 2-kolumnsrad: Utskriftshistorik  |  Live-applogg sida vid sida
+        bottom_row_widget = QWidget()
+        bottom_row = QHBoxLayout(bottom_row_widget)
+        bottom_row.setContentsMargins(0, 0, 0, 0)
+        bottom_row.setSpacing(14)
+
+        ut_group = QGroupBox("🖨 Utskriftshistorik (senaste 10)")
+        ut_v = QHBoxLayout(ut_group)
+        ut_v.setSpacing(8)
+        self.utskrift_list = QListWidget()
+        ut_v.addWidget(self.utskrift_list, 1)
+        ut_again = QPushButton("🖨 Skriv ut igen")
+        ut_again.setToolTip(
+            "Skriver ut den markerade PDF:en till standardskrivaren"
+        )
+        ut_again.clicked.connect(self._print_selected_again)
+        ut_v.addWidget(ut_again)
+        bottom_row.addWidget(ut_group, 1)
 
         app_group = QGroupBox("Live-applogg (senaste 25 — full historik ovan)")
         app_v = QVBoxLayout(app_group)
         self.applog_view = QPlainTextEdit()
         self.applog_view.setReadOnly(True)
         app_v.addWidget(self.applog_view)
-        layout.addWidget(app_group)
+        bottom_row.addWidget(app_group, 1)
+
+        logg_splitter.addWidget(bottom_row_widget)
+        logg_splitter.setStretchFactor(0, 3)
+        logg_splitter.setStretchFactor(1, 2)
+        logg_splitter.setStretchFactor(2, 2)
+        layout.addWidget(logg_splitter, 1)
 
         self._refresh_loggar()
 
@@ -2009,6 +2141,20 @@ class MainWindow(QMainWindow):
             if radio.isChecked():
                 return value
         return "rygg_tjock"
+
+    def _sync_antal_spins(self, val: int) -> None:
+        """Synkar Antal-fältet mellan Generator och Inställningar."""
+        for sp in (
+            getattr(self, "antal_spin", None),
+            getattr(self, "antal_gen_spin", None),
+        ):
+            if sp is not None and sp.value() != val:
+                sp.blockSignals(True)
+                sp.setValue(val)
+                sp.blockSignals(False)
+        if getattr(self, "antal_spin", None) is not None:
+            self.update_label_fields(True)
+            self.save_settings()
 
     def _on_duplex_toggled(self, checked: bool) -> None:
         """Synkar dubbelsidig-kryssrutan mellan Generator och Inställningar."""
@@ -2054,12 +2200,15 @@ class MainWindow(QMainWindow):
         )
         if getattr(self, "duplex_gen_check", None) is not None:
             self.duplex_gen_check.setEnabled(not is_index)
+        if getattr(self, "antal_gen_spin", None) is not None:
+            self.antal_gen_spin.setEnabled(not is_index)
 
         count = 12 if is_index else self.antal_spin.value()
         for index in range(count):
             row = QWidget()
             row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setContentsMargins(2, 2, 2, 2)
+            row_layout.setSpacing(10)
             include = QCheckBox()
             include.setChecked(
                 previous_include[index] if index < len(previous_include)
@@ -2067,13 +2216,13 @@ class MainWindow(QMainWindow):
             )
             row_layout.addWidget(include)
             name = QLabel(f"Etikett {index + 1}:")
-            name.setMinimumWidth(88)
+            name.setMinimumWidth(94)
             row_layout.addWidget(name)
             editor = QPlainTextEdit()
             editor.setPlaceholderText(
                 tr_text("Framsida (ryggtext)…") if show_back else ""
             )
-            editor.setFixedHeight(48 if show_back else 44)
+            editor.setFixedHeight(54 if show_back else 50)
             if index < len(previous):
                 editor.setPlainText(previous[index])
             row_layout.addWidget(editor, 1)
@@ -2082,7 +2231,7 @@ class MainWindow(QMainWindow):
             back_editor.setPlaceholderText(
                 tr_text("Baksida / innehåll (valfri — tomt = skrivlinjer)")
             )
-            back_editor.setFixedHeight(48)
+            back_editor.setFixedHeight(54)
             if index < len(previous_back):
                 back_editor.setPlainText(previous_back[index])
             back_editor.setVisible(show_back)

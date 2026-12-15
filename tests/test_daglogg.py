@@ -297,3 +297,33 @@ class KopieraDagensLoggarTests(unittest.TestCase):
         self.assertGreaterEqual(
             QT_SOURCE.count("📋 Kopiera dagens loggar"), 5
         )
+
+
+class AiryLayoutV1200Tests(unittest.TestCase):
+    """v1.20.0: luftig kortlayout, 2-kolumnskort, vertikal logg-splitter & synkad Antal-spin."""
+
+    def test_qss_has_rubrik_rows_card_and_spacious_groupbox_padding(self) -> None:
+        for expected in (
+            "QLabel#rubrik",
+            "QFrame#rowsCard",
+            "padding: 20px 16px 14px 16px;",
+            "border-radius: 12px;",
+        ):
+            self.assertIn(expected, QT_SOURCE, expected)
+
+    def test_generator_has_synced_antal_spin_and_rows_card(self) -> None:
+        for expected in (
+            "self.antal_gen_spin = ParmSpinBox()",
+            "def _sync_antal_spins(self, val: int)",
+            'rows_card.setObjectName("rowsCard")',
+            "self.rows_layout.setSpacing(10)",
+        ):
+            self.assertIn(expected, QT_SOURCE, expected)
+
+    def test_settings_help_and_logs_use_balanced_multi_column_and_splitter_layout(self) -> None:
+        for expected in (
+            "Underhåll, säkerhetskopia & felsökning",
+            "Snabbverktyg & support",
+            "QSplitter(Qt.Orientation.Vertical)",
+        ):
+            self.assertIn(expected, QT_SOURCE, expected)

@@ -5,10 +5,28 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.39 — Sammanslagen & uppdaterad
+  Specifikation v7.40 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.40 — ÄNDRINGAR (2026-12-04, v1.20.0 — Luftig, modern kortlayout i alla flikar)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARBEGÄRAN: "kan något göras bättre, bättre luftig layout?":
+    - QSS (build_qss i folder.py): rymlig QGroupBox-padding (20px topp så
+      korttitlar aldrig krockar med innehåll), ny QLabel#rubrik, QFrame#rowsCard,
+      luftigare flikar/kryssrutor/knappar och diskret synligt splitter-handtag.
+    - Generator-fliken: 2-kolumns radioval (Smal/Tjock), parvisa knapprader
+      (2×2-åtgärdsrutnät + Logotyp-mapp/Ta bort sida vid sida) som sparar
+      höjd och undviker scroll, synkad Antal-kontroll direkt i Etiketttext-huvudet
+      samt luftigt vitt rowsCard (10 px radavstånd, 50/54 px radhöjd).
+    - Inställningar-fliken: 2-kolumns kortlayout (Etiketter & utskrift | App & system)
+      + breddkort "Underhåll, säkerhetskopia & felsökning" med balanserade rader.
+    - Hjälp-fliken: "Snabbverktyg & support"-kort med 2 balanserade rader (3+3)
+      i stället för 6 knappar hopträngda på en rad, samt luftig läsmarginal.
+    - Loggar-fliken: vertikal QSplitter + nedre 2-kolumnsrad (Utskriftshistorik |
+      Live-applogg sida vid sida) för maximal läsyta i Daglogg och Fellogg.
+    - Tester: 3 nya i tests/test_daglogg.py — 350 st totalt.
+-->
   v7.39 — ÄNDRINGAR (2026-12-04, v1.19.4 — Alla kvarvarande ej åtgärdade fel + alla dagens loggar)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARPRECISERING: "endast dagens loggar, alla kvarvarande ej åtgärdade
