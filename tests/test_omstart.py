@@ -130,18 +130,28 @@ class BulletproofRestartV1192Tests(unittest.TestCase):
         self.assertIn("AutostartModule.restart_application(", QT_SOURCE)
         self.assertIn("self.tray.hide()", QT_SOURCE)
 
-    def test_starta_vbs_pure_ascii_and_multi_fallback(self) -> None:
+    def test_starta_vbs_pure_ascii_and_uses_system_python(self) -> None:
         starta = (ROOT / "Starta_Parmetikett.vbs").read_text(encoding="utf-8")
+        uppd = (ROOT / "Uppdaterare.vbs").read_text(encoding="utf-8")
         for line in starta.splitlines():
             if line.strip() and not line.strip().startswith("'"):
                 line.encode("ascii")  # får aldrig kasta UnicodeEncodeError
         for expected in (
-            r"\.venv\Scripts\pythonw.exe",
+            'procEnv("VIRTUAL_ENV") = ""',
             "pythonw.exe",
             "pyw.exe -3",
             r"\Programs\Python",
         ):
             self.assertIn(expected, starta, expected)
+        # v1.22.0 HÅRD REGEL: använd alltid systemets Python — aldrig .venv i VBS-kod
+        starta_code = "\n".join(
+            l for l in starta.splitlines() if not l.strip().startswith("'")
+        )
+        uppd_code = "\n".join(
+            l for l in uppd.splitlines() if not l.strip().startswith("'")
+        )
+        self.assertNotIn(r"\.venv\Scripts", starta_code)
+        self.assertNotIn(r"\.venv\Scripts", uppd_code)
 
 
 if __name__ == "__main__":

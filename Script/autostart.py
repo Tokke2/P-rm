@@ -86,18 +86,33 @@ def startup_folder_vbs_path(
     return folder / STARTUP_VBS_NAME
 
 
-def resolve_pythonw(python_exe: Optional[str] = None) -> str:
-    """Returnerar pythonw.exe bredvid tolken om den finns (ingen konsol, §9).
+def _is_venv_executable(path: Path) -> bool:
+    """Identifierar om en tolk ligger inuti en virtuell miljö (.venv / venv)."""
+    norm = str(path).replace("/", "\\").lower()
+    return "\\.venv\\scripts\\" in norm or "\\venv\\scripts\\" in norm
 
-    Skyddar mot Microsoft Store 0-byte stub i ``Microsoft\\WindowsApps`` genom
-    att falla tillbaka till ``sys._base_executable`` när det behövs.
+
+def resolve_pythonw(python_exe: Optional[str] = None) -> str:
+    """Returnerar systemets pythonw.exe (ingen konsol, §9; aldrig .venv vid auto-val).
+
+    • Om ``python_exe`` skickas in explicit (t.ex. i enhetstester) respekteras den.
+    • När ``python_exe is None`` används alltid **systemets Python** via
+      ``sys._base_executable`` och ``sys.base_prefix`` (och hoppar över
+      Microsoft Store 0-byte WindowsApps-stubbar).
     """
-    raw_exe = python_exe or sys.executable
-    exe = Path(raw_exe)
-    if python_exe is None and _is_windowsapps_stub(exe):
+    if python_exe is not None:
+        exe = Path(python_exe)
+    else:
         base_exe = getattr(sys, "_base_executable", "") or ""
-        if base_exe and not _is_windowsapps_stub(Path(base_exe)):
+        if base_exe and not _is_windowsapps_stub(Path(base_exe)) and not _is_venv_executable(Path(base_exe)):
             exe = Path(base_exe)
+        else:
+            bp = Path(getattr(sys, "base_prefix", sys.prefix))
+            bp_py = bp / "python.exe"
+            if sys.platform.startswith("win") and bp_py.is_file() and not _is_windowsapps_stub(bp_py):
+                exe = bp_py
+            else:
+                exe = Path(sys.executable)
 
     pythonw = exe.with_name("pythonw.exe")
     if pythonw.is_file() and not _is_windowsapps_stub(pythonw):
@@ -160,7 +175,7 @@ def is_command_healthy(
         return False
     exe_path = Path(exe_str)
     script_path = Path(script_str)
-    if _is_windowsapps_stub(exe_path) or not exe_path.is_file():
+    if _is_windowsapps_stub(exe_path) or _is_venv_executable(exe_path) or not exe_path.is_file():
         return False
     if not script_path.is_file():
         return False
@@ -525,12 +540,17 @@ def build_restart_popen_kwargs(
     """Bygger Popen-argument som gör den nya appinstansen helt fristående
     från den gamla processen och garanterat utan terminalfönster (§9)."""
     plat = platform_name or sys.platform
+    clean_env = dict(os.environ)
+    for var in ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT", "CONDA_PREFIX", "PYTHONHOME"):
+        clean_env.pop(var, None)
+    clean_env["PARM_BOOTSTRAPPED"] = "1"
     kwargs: Dict[str, Any] = {
         "cwd": str(cwd),
         "stdin": subprocess.DEVNULL,
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
         "close_fds": True,
+        "env": clean_env,
     }
     if plat.startswith("win"):
         detached = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
@@ -557,10 +577,14 @@ def build_restart_candidates(
     candidates: List[List[str]] = [[primary_exe, str(script), *args]]
 
     if plat.startswith("win"):
-        # Fallback 1: om primär var en annan binär än sys.executable, ha med även sys.executable
-        raw_sys = str(python_exe or sys.executable)
+        # Fallback 1: systemets python.exe bredvid pythonw.exe (aldrig .venv)
+        raw_sys = str(
+            python_exe
+            or getattr(sys, "_base_executable", "")
+            or sys.executable
+        )
         if raw_sys and os.path.normcase(raw_sys) != os.path.normcase(primary_exe):
-            if not _is_windowsapps_stub(Path(raw_sys)):
+            if not _is_windowsapps_stub(Path(raw_sys)) and not _is_venv_executable(Path(raw_sys)):
                 candidates.append([raw_sys, str(script), *args])
         # Fallback 2: Windows Python Launcher utan konsol (C:\Windows\pyw.exe)
         candidates.append(["pyw.exe", "-3", str(script), *args])

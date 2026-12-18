@@ -998,5 +998,19 @@ __all__ = [
 if __name__ == "__main__":  # BOOTSTRAP: kör uppdateraren/självläkning utan GUI
     _force = any(arg in ("--heal", "--repair") for arg in sys.argv[1:])
     _result = run_update(force_repair=_force)
+    if _result.get("ok"):
+        try:
+            try:
+                from Script import tillagg as _TillaggModule
+            except ImportError:
+                sys.path.insert(0, str(APP_ROOT))
+                from Script import tillagg as _TillaggModule
+            _dep_res = _TillaggModule.ensure_system_dependencies(
+                APP_ROOT, echo_console=False
+            )
+            _result["dependencies_ok"] = bool(_dep_res.get("ok"))
+        except Exception as _dep_exc:
+            _result["dependencies_ok"] = False
+            _result["dependencies_error"] = str(_dep_exc)
     print(json.dumps(_result, ensure_ascii=False, indent=2))
     sys.exit(0 if _result.get("ok") else 1)

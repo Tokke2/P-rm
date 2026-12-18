@@ -5,10 +5,34 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   © Copyright Tokke2 {get_copyright_year()} - All rights reserved
-  Specifikation v7.41 — Sammanslagen & uppdaterad
+  Specifikation v7.42 — Sammanslagen & uppdaterad
   Senast uppdaterad: 2026-12-04
   Status: AKTIV UTVECKLING
 <!--
+  v7.42 — ÄNDRINGAR (2026-12-04, v1.22.0 — Autoinstallation av tillägg & systemets Python)
+  ───────────────────────────────────────────────────────────────
+  · ANVÄNDARKRAV: "autoinstallation av saknade tillägg, använda systemets python"
+    (samt automatisk reparation av "DLL load failed while importing QtCore"):
+    - Ny modul Script/tillagg.py:
+      * resolve_system_python() & clean_system_env(): ignorerar lokala virtuella
+        miljöer (.venv / venv / VIRTUAL_ENV) och MS Store 0-byte stubbar, samt
+        växlar automatiskt över till systemets Python vid appstart.
+      * prepare_windows_dll_search_paths(): registrerar system-Python, Scripts,
+        DLLs, shiboken6 och PySide6 med os.add_dll_directory (med bevarade
+        handtag) och främst i PATH före import av PySide6.
+      * ensure_system_dependencies() & bootstrap_runtime(): autoinstallerar
+        saknade paket (PySide6, reportlab, Pillow, PyMuPDF) med systemets
+        python -m pip (inkl. ensurepip- och --user-fallback, helt utan
+        terminalfönster under pythonw) och läker "DLL load failed while
+        importing QtCore" i 3 steg: msvc-runtime -> --force-reinstall PySide6
+        -> kompatibel PySide6 6.8/6.9 LTS-fallback vid behov.
+    - Starta_Parmetikett.vbs, Uppdaterare.vbs & Script/autostart.py:
+      * Rensar VIRTUAL_ENV/PYTHONHOME och använder alltid systemets Python
+        (aldrig .venv/venv); gamla .venv-poster i Windows Autostart självläks
+        automatiskt till systemets pythonw.exe.
+    - requirements.txt: inkluderar msvc-runtime>=14.40; sys_platform == "win32".
+    - Tester: 10 nya i tests/test_tillagg.py — 365 st totalt.
+-->
   v7.41 — ÄNDRINGAR (2026-12-04, v1.21.0 — Hopfällbar Avancerat, rad-snabbverktyg & 3 teman)
   ───────────────────────────────────────────────────────────────
   · ANVÄNDARVAL ("2,3,4"):

@@ -36,6 +36,15 @@ from Script import skarm as SkarmModule
 # §9: pythonw startar utan stdout/stderr — skydda print FÖRST av allt.
 SkarmModule.ensure_no_console_streams()
 
+# v1.22.0: använd alltid systemets Python + autoinstallera/läk saknade tillägg
+# (inkl. msvc-runtime & DLL-sökvägar för QtCore på Windows) FÖRE import av Qt6.
+from Script import tillagg as TillaggModule
+
+TillaggModule.bootstrap_runtime(
+    app_root=Path(__file__).resolve().parent,
+    script_path=Path(__file__).resolve(),
+)
+
 try:
     from PySide6.QtCore import QSize, QTimer, QUrl, Qt
     from PySide6.QtGui import (
@@ -51,10 +60,12 @@ try:
         QSystemTrayIcon,
         QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
     )
-except ImportError as exc:  # tydligt fel i stället för traceback
+except ImportError as exc:  # tydligt fel om autoinstallationen ej kunde nå PyPI
     raise SystemExit(
-        "PySide6 saknas — installera med:\n"
-        "  python -m pip install PySide6\n"
+        "PySide6 kunde inte laddas efter automatisk reparation.\n"
+        "Kontrollera internetanslutningen eller kör med systemets Python:\n"
+        "  python -m pip install --upgrade msvc-runtime PySide6\n"
+        f"Logg: {Path(__file__).resolve().parent / 'Loggar' / 'tillagg_install.log'}\n"
         f"(originalfel: {exc})"
     ) from exc
 

@@ -2,21 +2,23 @@
 ' © Copyright Tokke2 - All rights reserved
 '
 ' Dubbelklicka på denna fil om appen inte startar: updateraren
-' (Script\updater.py — REQ-K4 filjämförelse mot Latest-release) körs
-' utan terminalfönster (dolt fönster, stil 0), utdata sparas i
-' Loggar\vbs_updaterare.log och vid lyckad uppdatering startas appen
-' igen automatiskt (HÅRD regel: omstart efter alla uppdateringar).
-' Misslyckas uppdateringen öppnas loggen i Notepad.
+' (Script\updater.py — REQ-K4 filjämförelse mot Latest-release) körs med
+' SYSTEMETS Python utan terminalfönster (dolt fönster, stil 0), läker även
+' saknade Python-tillägg och startar appen automatiskt efter uppdatering.
 '
 ' OBS: alla kodrader är medvetet rena ASCII — wscript läser .vbs som ANSI.
 
 Option Explicit
-Dim sh, fso, katalog, updaterare, loggDir, loggFil, pyCmd, cmd, exitKod
+Dim sh, fso, procEnv, katalog, updaterare, loggDir, loggFil, pyCmd, cmd, exitKod
 Dim kandidater, loggText, meddelande, ts
-Dim venvPy1, venvPy2, venvPyw1, venvPyw2, localPyRoot, subDir, startad
+Dim localPyRoot, progPyRoot, subDir, startad
 
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
+Set procEnv = sh.Environment("PROCESS")
+procEnv("VIRTUAL_ENV") = ""
+procEnv("PYTHONHOME") = ""
+
 katalog = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = katalog
 updaterare = katalog & "\Script\updater.py"
@@ -32,37 +34,33 @@ loggFil = loggDir & "\vbs_updaterare.log"
 
 exitKod = 1
 
-' 1) Lokal virtualenv om den finns
-venvPy1 = katalog & "\.venv\Scripts\python.exe"
-venvPy2 = katalog & "\venv\Scripts\python.exe"
-If exitKod <> 0 And fso.FileExists(venvPy1) Then
-    cmd = "cmd.exe /c """"" & venvPy1 & """ """ & updaterare & _
-          """ --heal > """ & loggFil & """ 2>&1"""
-    exitKod = sh.Run(cmd, 0, True)
-End If
-If exitKod <> 0 And fso.FileExists(venvPy2) Then
-    cmd = "cmd.exe /c """"" & venvPy2 & """ """ & updaterare & _
-          """ --heal > """ & loggFil & """ 2>&1"""
-    exitKod = sh.Run(cmd, 0, True)
-End If
-
-' 2) Hitta Python via PATH eller Python Launcher (py -3).
+' 1) Hitta SYSTEMETS Python via PATH eller Python Launcher (py -3).
 ' MS Store-stubben ("Python was not found") ger kod 9009 -> nasta kandidat.
-If exitKod <> 0 Then
-    kandidater = Array("python", "py -3")
-    For Each pyCmd In kandidater
-        cmd = "cmd.exe /c """"" & pyCmd & """ """ & updaterare & _
-              """ --heal > """ & loggFil & """ 2>&1"""
-        exitKod = sh.Run(cmd, 0, True)
-        If exitKod = 0 Then Exit For
-    Next
-End If
+kandidater = Array("python", "py -3")
+For Each pyCmd In kandidater
+    cmd = "cmd.exe /c """"" & pyCmd & """ """ & updaterare & _
+          """ --heal > """ & loggFil & """ 2>&1"""
+    exitKod = sh.Run(cmd, 0, True)
+    If exitKod = 0 Then Exit For
+Next
 
-' 3) Fallback till standardkatalogen %LOCALAPPDATA%\Programs\Python\Python*
+' 2) Fallback till systemkataloger (%LOCALAPPDATA%\Programs\Python & %ProgramFiles%)
 localPyRoot = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\Programs\Python"
 If exitKod <> 0 And fso.FolderExists(localPyRoot) Then
     For Each subDir In fso.GetFolder(localPyRoot).SubFolders
         If fso.FileExists(subDir.Path & "\python.exe") Then
+            cmd = "cmd.exe /c """"" & subDir.Path & "\python.exe"" """ & updaterare & _
+                  """ --heal > """ & loggFil & """ 2>&1"""
+            exitKod = sh.Run(cmd, 0, True)
+            If exitKod = 0 Then Exit For
+        End If
+    Next
+End If
+
+progPyRoot = sh.ExpandEnvironmentStrings("%ProgramFiles%")
+If exitKod <> 0 And fso.FolderExists(progPyRoot) Then
+    For Each subDir In fso.GetFolder(progPyRoot).SubFolders
+        If LCase(Left(subDir.Name, 6)) = "python" And fso.FileExists(subDir.Path & "\python.exe") Then
             cmd = "cmd.exe /c """"" & subDir.Path & "\python.exe"" """ & updaterare & _
                   """ --heal > """ & loggFil & """ 2>&1"""
             exitKod = sh.Run(cmd, 0, True)
@@ -80,30 +78,17 @@ If fso.FileExists(loggFil) Then
 End If
 
 If exitKod = 0 Then
-    ' Lyckad uppdatering — startar appen igen utan terminalfönster
-    ' med flerstegs-fallback (.venv -> pythonw -> pyw -3 -> Programs\Python)
+    ' Lyckad uppdatering — startar appen med SYSTEMETS Python utan terminal
     startad = False
-    venvPyw1 = katalog & "\.venv\Scripts\pythonw.exe"
-    venvPyw2 = katalog & "\venv\Scripts\pythonw.exe"
     On Error Resume Next
-    If fso.FileExists(venvPyw1) Then
+    If Not startad Then
         Err.Clear
-        sh.Run """" & venvPyw1 & """ """ & katalog & "\folder.py"" --restarted-visible", 0, False
-        If Err.Number = 0 Then startad = True
-    End If
-    If Not startad And fso.FileExists(venvPyw2) Then
-        Err.Clear
-        sh.Run """" & venvPyw2 & """ """ & katalog & "\folder.py"" --restarted-visible", 0, False
+        sh.Run "pyw.exe -3 """ & katalog & "\folder.py"" --restarted-visible", 0, False
         If Err.Number = 0 Then startad = True
     End If
     If Not startad Then
         Err.Clear
         sh.Run "pythonw.exe """ & katalog & "\folder.py""", 0, False
-        If Err.Number = 0 Then startad = True
-    End If
-    If Not startad Then
-        Err.Clear
-        sh.Run "pyw.exe -3 """ & katalog & "\folder.py"" --restarted-visible", 0, False
         If Err.Number = 0 Then startad = True
     End If
     If Not startad And fso.FolderExists(localPyRoot) Then
